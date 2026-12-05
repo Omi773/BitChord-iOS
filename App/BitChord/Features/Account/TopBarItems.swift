@@ -111,6 +111,8 @@ struct TopBarAccountButton: View {
         let identity = AccountIdentity(model.accounts)
         AccountAvatar(url: identity.signedIn ? identity.account?.thumbnailUrl : nil, size: Self.avatarSize)
             .frame(width: 44, height: 44)
+            .nativeGlassSurface(in: Circle(), fallback: .regularMaterial,
+                                solidFallback: Color(.secondarySystemBackground))
             .contentShape(Rectangle())
             .offset(y: nudge)
             .onTapGesture { tap(signedIn: identity.signedIn) }

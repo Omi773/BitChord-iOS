@@ -268,7 +268,6 @@ struct LocalMusicView: View {
                 // Android drew "0 songs" until the listing arrived; placeholder rows say "loading"
                 // without claiming the folder is empty.
                 ScrollView { ListSkeleton(rows: 10).padding(.top, 8) }
-                    .scrollDisabled(true)
             } else if listing.sorted.isEmpty, let emptyMessage {
                 // The tab row stays put rather than being swapped out, so the page still reads as
                 // itself while it says why it's empty.

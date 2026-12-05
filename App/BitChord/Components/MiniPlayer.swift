@@ -53,6 +53,11 @@ struct MiniPlayer: View {
 
     private func content(_ song: Song) -> some View {
         let shape = Capsule(style: .continuous)
+        let previousEnabled = PlayerTransportState.previousEnabled(
+            controlsLocked: player.controlsLocked,
+            hasPrevious: player.hasPrevious,
+            position: player.position
+        )
         return HStack(spacing: AppTheme.Spacing.medium) {
             ArtworkImage(song: song, pixels: ArtworkSize.row)
                 .frame(width: 44, height: 44)
@@ -78,6 +83,21 @@ struct MiniPlayer: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .offset(x: dragOffset * 0.35)
+
+            Button {
+                Haptics.shared.play(.skipPrevious)
+                player.previous()
+            } label: {
+                Image(systemName: AppSymbol.previous)
+                    .font(.system(size: 21, weight: .semibold))
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(TactileButtonStyle())
+            .disabled(!previousEnabled)
+            .opacity(previousEnabled ? 1 : 0.3)
+            .accessibilityLabel(L10n.widgetPrevious)
+            .accessibilityIdentifier("miniPlayer.previous")
 
             playPauseButton
             Button {

@@ -123,19 +123,23 @@ struct PlayerCredits: View {
             .id("\(song.title)\u{1F}\(song.artist)")
             .transition(.opacity)
             .animation(.easeInOut(duration: 0.3), value: "\(song.title)\u{1F}\(song.artist)")
-            if app.accounts.isSignedIn && song.localUri == nil {
-                let liked = player.likeStatus(of: song) == .like
-                Button {
-                    Haptics.shared.play(liked ? .toggleOff : .toggleOn)
-                    player.toggleLike(song)
-                } label: {
-                    PlayerCircleGlyph(symbol: liked ? AppSymbol.heartFilled : AppSymbol.heart, active: liked)
+            NativeGlassContainer(spacing: 8) {
+                HStack(spacing: 8) {
+                    if app.accounts.isSignedIn && song.localUri == nil {
+                        let liked = player.likeStatus(of: song) == .like
+                        Button {
+                            Haptics.shared.play(liked ? .toggleOff : .toggleOn)
+                            player.toggleLike(song)
+                        } label: {
+                            PlayerCircleGlyph(symbol: liked ? AppSymbol.heartFilled : AppSymbol.heart, active: liked)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(liked ? L10n.removeFromLiked : L10n.like)
+                        .accessibilityIdentifier("nowPlaying.like")
+                    }
+                    PlayerMenuButton(model: model, song: song)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(liked ? L10n.removeFromLiked : L10n.like)
-                .accessibilityIdentifier("nowPlaying.like")
             }
-            PlayerMenuButton(model: model)
         }
         .frame(height: compact ? NowPlayingLayout.thumbSize : NowPlayingLayout.headerHeight)
     }
@@ -194,7 +198,11 @@ struct PlayerMenuEntry: Equatable {
 /// with `menuFromPlayer` — and, while the lyrics are up, the way into and out of the pick mode.
 struct PlayerMenuButton: View {
     let model: NowPlayingModel
+    let song: Song
     @Environment(LyricsShareController.self) private var share: LyricsShareController?
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var showingPopover = false
+    @State private var popoverSong: Song?
 
     /// Android's `lyricsShareGlyphVisible`: the page has to be the lyrics, there has to be a card
     /// to make here, and the panel has to hold something to pick.
@@ -214,7 +222,13 @@ struct PlayerMenuButton: View {
         Button {
             Haptics.shared.play(entry.haptic)
             switch entry.action {
-            case .menu: model.sheet = .songActions
+            case .menu:
+                if #available(iOS 26, *), horizontalSizeClass == .regular {
+                    popoverSong = song
+                    showingPopover = true
+                } else {
+                    model.sheet = .songActions
+                }
             case .startPick: share?.beginPicking()
             case .cancelPick: share?.cancel()
             }
@@ -222,6 +236,12 @@ struct PlayerMenuButton: View {
             PlayerCircleGlyph(symbol: entry.symbol)
         }
         .buttonStyle(.plain)
+        .popover(isPresented: $showingPopover, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+            if let popoverSong {
+                SongActionsSheet(song: popoverSong, usesNativePopover: true)
+                    .frame(width: 340, height: 540)
+            }
+        }
         // The identifier stays the same handle for the disc wherever it leads; the label is what
         // says which of the three it is.
         .accessibilityLabel(entry.label)

@@ -176,6 +176,14 @@ final class NowPlayingScreenTests: XCTestCase {
         XCTAssertEqual(scrub.shown(position: 0, duration: 100), 0)
     }
 
+    func testSliderSwipesStayAnchoredToTheStartingValueAndClampAtTheEnds() {
+        XCTAssertEqual(PlayerSliderInteraction.adjustedValue(startingAt: 0.42, translationX: 0, width: 400), 0.42)
+        XCTAssertEqual(PlayerSliderInteraction.adjustedValue(startingAt: 0.42, translationX: 100, width: 400), 0.67)
+        XCTAssertEqual(PlayerSliderInteraction.adjustedValue(startingAt: 0.2, translationX: -200, width: 400), 0)
+        XCTAssertEqual(PlayerSliderInteraction.adjustedValue(startingAt: 0.8, translationX: 200, width: 400), 1)
+        XCTAssertEqual(PlayerSliderInteraction.adjustedValue(startingAt: 0.42, translationX: 100, width: 0), 0.42)
+    }
+
     func testTheTimesReadElapsedAndRemaining() {
         XCTAssertEqual(PlayerTime.format(0), "0:00")
         XCTAssertEqual(PlayerTime.format(187.9), "3:07")

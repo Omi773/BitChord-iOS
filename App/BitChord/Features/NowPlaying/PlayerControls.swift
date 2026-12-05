@@ -11,8 +11,17 @@ import SwiftUI
 
 // MARK: - Thin slider
 
+/// Shared relative tracking for the seek and system-volume controls: touching the track never
+/// moves its value; only horizontal travel from the grab point does.
+enum PlayerSliderInteraction {
+    static func adjustedValue(startingAt value: Double, translationX: CGFloat, width: CGFloat) -> Double {
+        guard width.isFinite, width > 0 else { return min(max(value, 0), 1) }
+        return min(max(value + Double(translationX / width), 0), 1)
+    }
+}
+
 /// A hairline capsule with no thumb that thickens under the finger and settles back on release.
-/// One gesture takes taps and drags alike.
+/// A touch reveals the thicker bar; horizontal travel then adjusts from the value where it began.
 struct PlayerThinSlider: View {
     var value: Double
     var onChange: (Double) -> Void
@@ -29,6 +38,7 @@ struct PlayerThinSlider: View {
     var activeHeight: CGFloat = 12
 
     @State private var dragging = false
+    @State private var dragStartValue: Double?
     /// Resets on its own when the system takes the touch away, which `onEnded` never hears about.
     @GestureState private var touching = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -66,16 +76,24 @@ struct PlayerThinSlider: View {
                     .updating($touching) { _, touching, _ in touching = true }
                     .onChanged { gesture in
                         dragging = true
-                        onChange(min(max(gesture.location.x / width, 0), 1))
+                        if dragStartValue == nil { dragStartValue = min(max(value, 0), 1) }
+                        guard let dragStartValue else { return }
+                        onChange(PlayerSliderInteraction.adjustedValue(
+                            startingAt: dragStartValue,
+                            translationX: gesture.translation.width,
+                            width: width
+                        ))
                     }
                     .onEnded { _ in
                         dragging = false
+                        dragStartValue = nil
                         onEnd()
                     }
             )
             .onChange(of: touching) { _, now in
                 guard !now, dragging else { return }
                 dragging = false
+                dragStartValue = nil
                 onCancel()
             }
         }
@@ -354,17 +372,22 @@ private struct PlayerPrimaryGlyphButtonStyle: ButtonStyle {
 /// ThinSlider (ui/player/ThinSlider.kt) and the song bar above draw the same way.
 struct PlayerVolumeRow: View {
     var onDraggingChange: (Bool) -> Void = { _ in }
+    @State private var expanded = false
 
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "speaker.fill")
-            PlayerSystemVolumeSlider(onDraggingChange: onDraggingChange)
-                .frame(height: 32)
+            PlayerSystemVolumeSlider { dragging in
+                expanded = dragging
+                onDraggingChange(dragging)
+            }
+            .frame(height: expanded ? 40 : 32)
             Image(systemName: "speaker.wave.3.fill")
         }
         .font(.footnote)
         .foregroundStyle(.white.opacity(0.5))
         .accessibilityElement(children: .contain)
+        .animation(.snappy(duration: 0.22), value: expanded)
     }
 }
 
@@ -392,11 +415,11 @@ struct PlayerSystemVolumeSlider: UIViewRepresentable {
     }
 
     /// A 6 pt capsule, stretchable across its middle.
-    private static func track(alpha: CGFloat) -> UIImage {
-        let size = CGSize(width: 7, height: 6)
+    fileprivate static func track(alpha: CGFloat, height: CGFloat = 6) -> UIImage {
+        let size = CGSize(width: 7, height: height)
         let image = UIGraphicsImageRenderer(size: size).image { _ in
             UIColor.white.withAlphaComponent(alpha).setFill()
-            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 3).fill()
+            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: height / 2).fill()
         }
         return image.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: 3, bottom: 0, right: 3))
     }
@@ -408,11 +431,13 @@ struct PlayerSystemVolumeSlider: UIViewRepresentable {
     }
 }
 
-/// MPVolumeView lays its slider at the top of its bounds, at the slider's own height, so in the
-/// 32 pt row the bar rode above the speaker glyphs' centre. The slider's place is the
-/// view's documented override point; here it moves to the vertical centre.
-final class CentredVolumeView: MPVolumeView {
+/// MPVolumeView lays its slider at the top of its bounds, at the slider's own height, so it is
+/// centred beside the speaker glyphs. Track touches are routed through a relative pan gesture: the
+/// native slider remains available to VoiceOver, but a finger never teleports its value.
+final class CentredVolumeView: MPVolumeView, UIGestureRecognizerDelegate {
     var onDraggingChange: (Bool) -> Void = { _ in }
+    private var volumePan: UIPanGestureRecognizer?
+    private var volumeAtGestureStart: Double?
 
     override func volumeSliderRect(forBounds bounds: CGRect) -> CGRect {
         Self.centred(super.volumeSliderRect(forBounds: bounds), in: bounds)
@@ -420,22 +445,58 @@ final class CentredVolumeView: MPVolumeView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        // MPVolumeView builds its own slider, and builds it again on a route change, so every
-        // slider it holds is asked on every layout to report its touches, once.
-        for slider in subviews.compactMap({ $0 as? UISlider }) where !slider.allTargets.contains(self) {
-            slider.addTarget(self, action: #selector(touchBegan), for: .touchDown)
-            slider.addTarget(self, action: #selector(touchEnded), for: [.touchUpInside, .touchUpOutside, .touchCancel])
+        guard volumePan == nil else { return }
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(volumeDidPan(_:)))
+        pan.delegate = self
+        addGestureRecognizer(pan)
+        volumePan = pan
+    }
+
+    /// Route slider touches to the containing view so native absolute-position tracking can't jump.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        if let slider = subviews.compactMap({ $0 as? UISlider }).first,
+           slider.convert(slider.bounds, to: self).contains(point) {
+            return self
+        }
+        return super.hitTest(point, with: event)
+    }
+
+    override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
+        let velocity = pan.velocity(in: self)
+        return abs(velocity.x) > abs(velocity.y)
+    }
+
+    @objc private func volumeDidPan(_ pan: UIPanGestureRecognizer) {
+        guard let slider = subviews.compactMap({ $0 as? UISlider }).first else { return }
+        switch pan.state {
+        case .began:
+            volumeAtGestureStart = Double(slider.value)
+            setExpandedTrack(true)
+            onDraggingChange(true)
+        case .changed:
+            guard let start = volumeAtGestureStart else { return }
+            let value = PlayerSliderInteraction.adjustedValue(
+                startingAt: start,
+                translationX: pan.translation(in: slider).x,
+                width: slider.bounds.width
+            )
+            slider.setValue(Float(value), animated: false)
+            slider.sendActions(for: .valueChanged)
+        case .ended, .cancelled, .failed:
+            volumeAtGestureStart = nil
+            setExpandedTrack(false)
+            onDraggingChange(false)
+        default:
+            break
         }
     }
 
-    /// A slider rebuilt from under the finger never reports the touch ending: let go for it.
-    override func willRemoveSubview(_ subview: UIView) {
-        super.willRemoveSubview(subview)
-        if (subview as? UISlider)?.isTracking == true { onDraggingChange(false) }
+    private func setExpandedTrack(_ expanded: Bool) {
+        let height: CGFloat = expanded ? 9 : 6
+        setMinimumVolumeSliderImage(PlayerSystemVolumeSlider.track(alpha: 0.92, height: height), for: .normal)
+        setMaximumVolumeSliderImage(PlayerSystemVolumeSlider.track(alpha: 0.26, height: height), for: .normal)
     }
-
-    @objc private func touchBegan() { onDraggingChange(true) }
-    @objc private func touchEnded() { onDraggingChange(false) }
 
     /// `rect` moved up or down until its centre sits on `bounds`' centre line; x and size kept.
     static func centred(_ rect: CGRect, in bounds: CGRect) -> CGRect {
@@ -458,10 +519,26 @@ struct PlayerCircleGlyph: View {
             .contentTransition(.symbolEffect(.replace))
             .foregroundStyle(.white)
             .frame(width: 34, height: 34)
-            .background(Circle().fill(Color.white.opacity(active ? 0.34 : 0.18)))
+            .modifier(PlayerCircleGlass(active: active))
             .frame(width: 44, height: 44)
             .contentShape(Circle())
             .animation(.easeOut(duration: 0.18), value: active)
+    }
+}
+
+private struct PlayerCircleGlass: ViewModifier {
+    let active: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.glassEffect(
+                .regular.tint(Color.white.opacity(active ? 0.24 : 0.08)).interactive(),
+                in: Circle()
+            )
+        } else {
+            content.background(Circle().fill(Color.white.opacity(active ? 0.34 : 0.18)))
+        }
     }
 }
 

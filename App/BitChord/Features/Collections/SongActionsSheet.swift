@@ -18,6 +18,7 @@ import Theming
 /// player's sleep timer and lyrics offset; share; and the player's copy-log row.
 struct SongActionsSheet: View {
     let song: Song
+    var usesNativePopover = false
 
     @Environment(AppModel.self) private var model
     @Environment(PlayerController.self) private var player
@@ -55,8 +56,11 @@ struct SongActionsSheet: View {
                 .padding(.bottom, 24)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .presentationBackground { TintedSheetBackground(artwork: song.thumbnailUrl, palette: palette) }
-            .presentationDragIndicator(.visible)
+            .modifier(SongActionsPresentationModifier(
+                usesNativePopover: usesNativePopover,
+                artwork: song.thumbnailUrl,
+                palette: palette
+            ))
             .tint(palette.accentColor)
         }
         .task(id: song.videoId) {
@@ -257,6 +261,23 @@ struct SongActionsSheet: View {
     private func nonEmpty(_ value: String?) -> String? {
         guard let value, !value.isEmpty else { return nil }
         return value
+    }
+}
+
+private struct SongActionsPresentationModifier: ViewModifier {
+    let usesNativePopover: Bool
+    let artwork: String?
+    let palette: ArtworkPalette
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if usesNativePopover {
+            content
+        } else {
+            content
+                .presentationBackground { TintedSheetBackground(artwork: artwork, palette: palette) }
+                .presentationDragIndicator(.visible)
+        }
     }
 }
 
