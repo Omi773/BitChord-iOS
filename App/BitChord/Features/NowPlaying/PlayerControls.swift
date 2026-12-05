@@ -282,6 +282,7 @@ struct PlayerTransportRow: View {
                     }
                     .accessibilityLabel(isPlaying ? L10n.pause : L10n.play)
                     .accessibilityIdentifier("nowPlaying.playPause")
+                    .buttonStyle(PlayerPrimaryGlyphButtonStyle())
                 }
             }
             .frame(width: touch, height: touch)
@@ -317,6 +318,25 @@ struct PlayerGlyphButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.86 : 1)
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
             .contentShape(Rectangle())
+    }
+}
+
+private struct PlayerPrimaryGlyphButtonStyle: ButtonStyle {
+    @ViewBuilder
+    func makeBody(configuration: Configuration) -> some View {
+        if #available(iOS 26, *) {
+            configuration.label
+                .glassEffect(.regular.interactive(), in: Circle())
+                .scaleEffect(configuration.isPressed ? 0.94 : 1)
+                .animation(.spring(response: 0.3, dampingFraction: 0.7), value: configuration.isPressed)
+                .contentShape(Rectangle())
+        } else {
+            configuration.label
+                .background(Circle().fill(Color.white.opacity(configuration.isPressed ? 0.12 : 0)).padding(6))
+                .scaleEffect(configuration.isPressed ? 0.86 : 1)
+                .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
+                .contentShape(Rectangle())
+        }
     }
 }
 
@@ -599,7 +619,8 @@ private struct Pill<Content: View>: View {
     var body: some View {
         HStack(spacing: 0) { content }
             .frame(height: 44)
-            .background(Capsule().fill(Color.white.opacity(0.12)))
+            .nativeGlassSurface(in: Capsule(), fallback: Color.white.opacity(0.12),
+                                solidFallback: Color.white.opacity(0.12))
             .clipShape(Capsule())
     }
 }

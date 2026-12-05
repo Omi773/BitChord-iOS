@@ -659,11 +659,24 @@ final class QualityUpgradeController {
         // The engine says how it landed: crossed over with no gap, or cut over (and its first audio).
         Self.log("upgrade swap at \(String(format: "%.1f", player.engine.position)) s, "
             + "\(TrackLog.ms(since: warming))ms after the warm began", song)
-        player.reopenCurrent(onRendition: tag, stream: found)
         candidate = nil
         upgrade.unshelve(song.videoId)
         nerdStats.onLosslessRaceEnd(song.videoId)
         status = QualityUpgradeStatus(videoId: song.videoId, phase: .upgraded(from: floor, to: found.format))
+        TrackLog.d("PlaybackPolicy", "upgrading '\(song.title)' to \(found.format.summary)", about: song.videoId)
+        let crossed = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            player.reopenCurrent(onRendition: tag, stream: found, preserveCurrentOnFailure: true) { succeeded in
+                continuation.resume(returning: succeeded)
+            }
+        }
+        guard !Task.isCancelled else { return }
+        guard crossed else {
+            TrackLog.w("PlaybackPolicy", "upgrade dropped before it was heard: the replacement didn't cross over", about: song.videoId)
+            upgrade.forget(song.videoId)
+            upgrade.refuseUpgrades(song.videoId)
+            finish(song, phase: .unavailable)
+            return
+        }
         TrackLog.d("PlaybackPolicy", "upgraded '\(song.title)' to \(found.format.summary)", about: song.videoId)
 
         guard await watch(song, previousSeconds: reference) else {

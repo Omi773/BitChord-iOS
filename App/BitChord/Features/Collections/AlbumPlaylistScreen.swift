@@ -210,27 +210,29 @@ struct AlbumPlaylistScreen: View {
         let circles = (library == nil ? 0 : 1) + 3
         let full = circles >= 4
         let size: CGFloat = full ? 46 : 50
-        return HStack(spacing: full ? 8 : 10) {
-            if let library {
-                // A tick, not a filled plus: the pair reads "not yet / done", which is the state.
-                CircleIconButton(symbol: library.saved ? AppSymbol.check : AppSymbol.plus,
-                                 label: library.saved ? L10n.removeFromLibrary : L10n.addToLibrary,
-                                 size: size, haptic: library.saved ? .toggleOff : .toggleOn, identifier: "detail.library") {
-                    Task { await store.toggleLibrary(browseId) }
+        return NativeGlassContainer(spacing: full ? 8 : 10) {
+            HStack(spacing: full ? 8 : 10) {
+                if let library {
+                    // A tick, not a filled plus: the pair reads "not yet / done", which is the state.
+                    CircleIconButton(symbol: library.saved ? AppSymbol.check : AppSymbol.plus,
+                                     label: library.saved ? L10n.removeFromLibrary : L10n.addToLibrary,
+                                     size: size, haptic: library.saved ? .toggleOff : .toggleOn, identifier: "detail.library") {
+                        Task { await store.toggleLibrary(browseId) }
+                    }
                 }
-            }
-            CircleIconButton(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: size, haptic: .resume, identifier: "detail.shuffle") {
-                player.shufflePlay(songs, source: source(page))
-            }
-            PlayPill(iconOnly: true, size: size) {
-                player.play(songs, startAt: 0, source: source(page))
-            }
-            CircleIconButton(symbol: searching ? AppSymbol.close : AppSymbol.search,
-                             label: searching ? L10n.closeSearch : L10n.searchThisList, size: size, identifier: "detail.search") {
-                if searching { closeSearch() } else { searching = true }
-            }
-            CircleIconButton(symbol: AppSymbol.more, label: L10n.more, size: size, identifier: "detail.more") {
-                openPageMenu(page: page, songs: songs)
+                CircleIconButton(symbol: AppSymbol.shuffle, label: L10n.shuffle, size: size, haptic: .resume, identifier: "detail.shuffle") {
+                    player.shufflePlay(songs, source: source(page))
+                }
+                PlayPill(iconOnly: true, size: size) {
+                    player.play(songs, startAt: 0, source: source(page))
+                }
+                CircleIconButton(symbol: searching ? AppSymbol.close : AppSymbol.search,
+                                 label: searching ? L10n.closeSearch : L10n.searchThisList, size: size, identifier: "detail.search") {
+                    if searching { closeSearch() } else { searching = true }
+                }
+                CircleIconButton(symbol: AppSymbol.more, label: L10n.more, size: size, identifier: "detail.more") {
+                    openPageMenu(page: page, songs: songs)
+                }
             }
         }
         .frame(maxWidth: .infinity)

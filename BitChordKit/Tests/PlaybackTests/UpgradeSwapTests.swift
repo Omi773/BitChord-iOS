@@ -37,4 +37,33 @@ final class UpgradeSwapTests: EngineTestCase {
         XCTAssertTrue(landed.inStep, "the copy was started by the host clock")
         XCTAssertEqual(landed.skew, 0, accuracy: 0.04, "the copy began \(Int(landed.skew * 1_000)) ms off the playhead (negative: a repeat)")
     }
+
+    func testAStalledUpgradeOpenTimesOutWithoutReplacingThePlayingCopy() async throws {
+        let current = try tone(20, frequency: 440, name: "swap-stalled-current")
+        let url = try XCTUnwrap(current.fileURL)
+        let stalled = PlayableItem(
+            id: "swap-stalled-upgrade",
+            title: "Stalled upgrade",
+            artist: "Test Artist",
+            duration: 20,
+            source: .asset {
+                try await Task.sleep(for: .seconds(30))
+                return AVURLAsset(url: url)
+            }
+        )
+        let h = harness(queue: [current])
+        h.engine.load(current, playWhenReady: true)
+        await waitUntil("playing", timeout: 10) { h.engine.isPlaying && h.engine.position > 0.5 }
+        let position = h.engine.position
+        var completed: Bool?
+
+        h.engine.replaceCurrent(with: stalled, preserveCurrentOnFailure: true) { completed = $0 }
+
+        await waitUntil("the stalled swap to time out", timeout: 12) { !h.engine.transitionsSuspended }
+        XCTAssertEqual(completed, false)
+        XCTAssertEqual(h.engine.currentItem?.id, current.id)
+        XCTAssertEqual(h.engine.active.current?.item.id, current.id)
+        XCTAssertTrue(h.engine.isPlaying)
+        XCTAssertGreaterThan(h.engine.position, position + 1, "the original copy keeps advancing while the upgrade opens")
+    }
 }

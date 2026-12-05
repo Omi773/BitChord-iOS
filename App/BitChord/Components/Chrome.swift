@@ -18,6 +18,64 @@ struct FrostedBackground: View {
     }
 }
 
+/// One native glass surface for custom controls, with the existing material/solid appearance kept
+/// for older systems and for the Reduce Dynamic Blur setting.
+private struct NativeGlassSurface<Surface: InsettableShape, Fallback: ShapeStyle>: ViewModifier {
+    let surface: Surface
+    let fallback: Fallback
+    let solidFallback: Color
+    var reduceBlur = false
+    var interactive = true
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), !reduceBlur {
+            content.glassEffect(interactive ? .regular.interactive() : .regular, in: surface)
+        } else {
+            content.background {
+                if reduceBlur {
+                    surface.fill(solidFallback)
+                } else {
+                    surface.fill(fallback)
+                }
+            }
+        }
+    }
+}
+
+extension View {
+    func nativeGlassSurface<Surface: InsettableShape, Fallback: ShapeStyle>(
+        in surface: Surface,
+        fallback: Fallback,
+        solidFallback: Color,
+        reduceBlur: Bool = false,
+        interactive: Bool = true
+    ) -> some View {
+        modifier(NativeGlassSurface(surface: surface, fallback: fallback, solidFallback: solidFallback,
+                                   reduceBlur: reduceBlur, interactive: interactive))
+    }
+}
+
+/// Groups nearby glass controls for native blending on iOS 26; transparent on the app's older targets.
+struct NativeGlassContainer<Content: View>: View {
+    let spacing: CGFloat
+    private let content: Content
+
+    init(spacing: CGFloat = 16, @ViewBuilder content: () -> Content) {
+        self.spacing = spacing
+        self.content = content()
+    }
+
+    @ViewBuilder
+    var body: some View {
+        if #available(iOS 26, *) {
+            GlassEffectContainer(spacing: spacing) { content }
+        } else {
+            content
+        }
+    }
+}
+
 /// Fades the page out under the floating bars at the foot of the screen (BottomFadeScrim.kt).
 struct BottomFadeScrim: View {
     var height: CGFloat = 120
@@ -80,7 +138,8 @@ struct SearchField: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .nativeGlassSurface(in: RoundedRectangle(cornerRadius: 12, style: .continuous),
+                            fallback: Color(.tertiarySystemFill), solidFallback: Color(.tertiarySystemFill))
     }
 }
 
@@ -100,7 +159,8 @@ struct QueueNoticeView: View {
         .font(AppTheme.Typeface.bodySmall.weight(.semibold))
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(.thinMaterial, in: Capsule())
+        .nativeGlassSurface(in: Capsule(), fallback: .thinMaterial,
+                            solidFallback: Color(.secondarySystemBackground), interactive: false)
         .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
         .accessibilityIdentifier("queueNotice")
     }

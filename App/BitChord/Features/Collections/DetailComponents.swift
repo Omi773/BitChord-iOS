@@ -171,7 +171,8 @@ struct CircleIconButton: View {
                 .font(.system(size: size * 0.38, weight: .semibold))
                 .foregroundStyle(.primary)
                 .frame(width: size, height: size)
-                .background(.ultraThinMaterial, in: Circle())
+                .nativeGlassSurface(in: Circle(), fallback: .ultraThinMaterial,
+                                    solidFallback: Color(.secondarySystemBackground))
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5))
                 .contentShape(Circle())
         }

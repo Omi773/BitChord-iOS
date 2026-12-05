@@ -754,14 +754,26 @@ final class PlayerController {
 
     /// Puts the playing row onto another copy of the same recording at the current position: a
     /// quality upgrade's `stream` under `tag`, or (nil tag) back onto its ordinary copy.
-    func reopenCurrent(onRendition tag: String?, stream: ResolvedStream?) {
-        guard let song = currentSong else { return }
+    func reopenCurrent(
+        onRendition tag: String?,
+        stream: ResolvedStream?,
+        preserveCurrentOnFailure: Bool = false,
+        completion: (@MainActor (Bool) -> Void)? = nil
+    ) {
+        guard let song = currentSong else { completion?(false); return }
         if let tag {
             sources.setRendition(tag, stream: stream, for: song)
         } else {
             sources.clearRendition(for: song)
         }
-        reopenCurrent()
+        let previousStream = currentStream
+        currentStream = nil
+        engine.replaceCurrent(with: sources.item(for: song), preserveCurrentOnFailure: preserveCurrentOnFailure) { [weak self] succeeded in
+            if !succeeded, let self, self.currentSong?.videoId == song.videoId {
+                self.currentStream = previousStream
+            }
+            completion?(succeeded)
+        }
     }
 
     private func updateTransitionSuspension() {

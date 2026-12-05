@@ -31,19 +31,25 @@ extension AudioPlayerEngine {
     /// the standby deck from under it.
     ///
     /// Paused, or mid-transition, it reopens as `load` does: there is nothing to hear, or the
-    /// standby deck is the blend's. A copy that isn't ready within ``swapDeadline`` (a dead server,
-    /// a playhead stuck buffering) is cut over to the same way; if the queue moves on first, the
-    /// copy is dropped.
-    public func replaceCurrent(with item: PlayableItem) {
+    /// standby deck is the blend's. A copy that isn't ready within ``swapDeadline`` is cut over
+    /// unless `preserveCurrentOnFailure` asks to keep the still-playing copy. If the queue moves on
+    /// first, the copy is dropped. The completion reports whether the replacement took over.
+    public func replaceCurrent(
+        with item: PlayableItem,
+        preserveCurrentOnFailure: Bool = false,
+        completion: (@MainActor (Bool) -> Void)? = nil
+    ) {
         cancelSwap()
         lastSwap = nil
         guard let replacing = currentItem?.id, isPlaying, active.current?.item.id == replacing, !crossfade.isTransitioning else {
             load(item, startingAt: position, playWhenReady: nil)
+            completion?(true)
             return
         }
         swapGeneration += 1
         let generation = swapGeneration
         let deck = standby
+        swapCompletion = completion
         swapTask = Task { [weak self] in
             guard let self else { return }
             let started = ContinuousClock.now
@@ -53,12 +59,23 @@ extension AudioPlayerEngine {
             if crossed {
                 PlaybackLog.info("swapped \(replacing) for \(item.id) with no gap, \(TrackLog.ms(since: started))ms after it was asked for",
                                  about: item.trackID)
+                self.finishSwap(true)
                 return
             }
             if deck === self.standby { deck.retire(rate: self.rate) }
-            guard self.currentItem?.id == replacing else { return }
+            guard self.currentItem?.id == replacing else {
+                self.finishSwap(false)
+                return
+            }
+            if preserveCurrentOnFailure {
+                PlaybackLog.warning("\(item.id) wasn't ready to swap in after \(TrackLog.ms(since: started))ms; keeping the playing copy",
+                                    about: item.trackID)
+                self.finishSwap(false)
+                return
+            }
             PlaybackLog.warning("\(item.id) wasn't ready to swap in after \(TrackLog.ms(since: started))ms; cutting over", about: item.trackID)
             self.load(item, startingAt: self.position, playWhenReady: nil)
+            self.finishSwap(true)
         }
     }
 
@@ -68,8 +85,15 @@ extension AudioPlayerEngine {
         guard let task = swapTask else { return }
         task.cancel()
         swapTask = nil
+        finishSwap(false)
         standby.retire(rate: rate)
         active.volume = 1
+    }
+
+    private func finishSwap(_ succeeded: Bool) {
+        let completion = swapCompletion
+        swapCompletion = nil
+        completion?(succeeded)
     }
 
     /// Opens `item` on `deck`, cues it ahead of the playhead until it's ready there in time, then
@@ -79,8 +103,13 @@ extension AudioPlayerEngine {
         let deadline = ContinuousClock.now + Self.swapDeadline
         deck.retire(rate: rate)
         deck.volume = 0
-        // Precisely timed: the copy is cued mid-song, and the two have to meet on the same moment.
-        guard let entry = try? await makeEntry(for: item, on: deck, preciselyTimed: true) else { return false }
+        // Opening the asset is part of the deadline too: a stalled source must not hold the standby
+        // deck (and suspend transitions) forever while the current copy keeps playing.
+        let opened = await withSwapDeadline(Self.swapDeadline) { @Sendable [weak self] in
+            guard let self else { return nil }
+            return try? await self.makeEntry(for: item, on: deck, preciselyTimed: true)
+        }
+        guard let entry = opened else { return false }
         var lead = Self.swapLead
         var cue: TimeInterval?
         while ContinuousClock.now < deadline {

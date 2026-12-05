@@ -97,13 +97,8 @@ struct MiniPlayer: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background {
-            if settings.reduceDynamicBlur {
-                shape.fill(Color(.secondarySystemBackground))
-            } else {
-                shape.fill(.regularMaterial)
-            }
-        }
+        .nativeGlassSurface(in: shape, fallback: .regularMaterial,
+                            solidFallback: Color(.secondarySystemBackground), reduceBlur: settings.reduceDynamicBlur)
         .overlay(alignment: .bottom) {
             MiniPlayerProgress()
                 .padding(.horizontal, 22)

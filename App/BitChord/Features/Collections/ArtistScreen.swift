@@ -144,20 +144,22 @@ struct ArtistScreen: View {
 
     private func actionRow(page: DetailPage, palette: ArtworkPalette, songs: [Song]) -> some View {
         let subscription = store.service.isSignedIn ? page.subscription : nil
-        return HStack(spacing: 10) {
-            // Subscribing sits where saving does on a release, with the same pair of icons.
-            if let subscription {
-                CircleIconButton(symbol: subscription.subscribed ? AppSymbol.check : AppSymbol.plus,
-                                 label: subscription.subscribed ? L10n.unsubscribe : L10n.subscribe,
-                                 haptic: subscription.subscribed ? .toggleOff : .toggleOn, identifier: "artist.subscribe") {
-                    Task { await store.toggleSubscription(browseId) }
+        return NativeGlassContainer(spacing: 10) {
+            HStack(spacing: 10) {
+                // Subscribing sits where saving does on a release, with the same pair of icons.
+                if let subscription {
+                    CircleIconButton(symbol: subscription.subscribed ? AppSymbol.check : AppSymbol.plus,
+                                     label: subscription.subscribed ? L10n.unsubscribe : L10n.subscribe,
+                                     haptic: subscription.subscribed ? .toggleOff : .toggleOn, identifier: "artist.subscribe") {
+                        Task { await store.toggleSubscription(browseId) }
+                    }
                 }
-            }
-            PlayPill {
-                player.play(songs, startAt: 0, source: source(page))
-            }
-            CircleIconButton(symbol: AppSymbol.shuffle, label: L10n.shuffle, haptic: .resume, identifier: "detail.shuffle") {
-                player.shufflePlay(songs, source: source(page))
+                PlayPill {
+                    player.play(songs, startAt: 0, source: source(page))
+                }
+                CircleIconButton(symbol: AppSymbol.shuffle, label: L10n.shuffle, haptic: .resume, identifier: "detail.shuffle") {
+                    player.shufflePlay(songs, source: source(page))
+                }
             }
         }
         .frame(maxWidth: .infinity)

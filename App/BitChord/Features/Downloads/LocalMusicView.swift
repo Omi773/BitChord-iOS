@@ -192,7 +192,8 @@ struct LocalMusicView: View {
         .padding(.leading, 12)
         .padding(.trailing, 6)
         .frame(minHeight: 44)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .nativeGlassSurface(in: RoundedRectangle(cornerRadius: 11, style: .continuous),
+                            fallback: Color(.tertiarySystemFill), solidFallback: Color(.tertiarySystemFill))
     }
 
     /// DownloadSelectionBar: the Downloads folder's replacement for the search field.
@@ -254,7 +255,8 @@ struct LocalMusicView: View {
         }
         .padding(.horizontal, 4)
         .frame(minHeight: 44)
-        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .nativeGlassSurface(in: RoundedRectangle(cornerRadius: 11, style: .continuous),
+                            fallback: Color(.tertiarySystemFill), solidFallback: Color(.tertiarySystemFill))
     }
 
     // MARK: - Content
