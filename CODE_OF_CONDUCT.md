@@ -17,7 +17,7 @@ The following behaviors are unacceptable within the project:
 ## Reporting
 If you experience or witness unacceptable behavior, report it in one of these ways:
 - Use GitHub's report function on the comment, issue or pull request (the `...` menu, then **Report content**). You can send the report to the repository maintainers, to GitHub, or to both.
-- Contact a maintainer through the repository. If you need a private channel, open an issue asking for one and leave the details out of it.
+- Email the maintainer at [omishkdr@gmail.com](mailto:omishkdr@gmail.com) for a private report.
 
 Reports will be handled privately and with appropriate discretion.
 

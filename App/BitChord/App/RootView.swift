@@ -30,6 +30,8 @@ struct RootView: View {
 struct AppShell: View {
     let model: AppModel
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("bitchord.release-notes.seen-version") private var seenReleaseNotesVersion = ""
+    @State private var isShowingReleaseNotes = false
 
     var body: some View {
         RootTabView()
@@ -53,6 +55,26 @@ struct AppShell: View {
             .onChange(of: scenePhase) { _, phase in
                 model.scenePhaseChanged(phase)
             }
-            .task { model.start() }
+            .sheet(isPresented: $isShowingReleaseNotes, onDismiss: recordReleaseNotesSeen) {
+                ReleaseNotesView(version: releaseVersion)
+            }
+            .task {
+                model.start()
+                presentReleaseNotesIfNeeded()
+            }
+    }
+
+    private var releaseVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.3"
+    }
+
+    private func presentReleaseNotesIfNeeded() {
+        guard !ProcessInfo.processInfo.arguments.contains("-uitesting"),
+              seenReleaseNotesVersion != releaseVersion else { return }
+        isShowingReleaseNotes = true
+    }
+
+    private func recordReleaseNotesSeen() {
+        seenReleaseNotesVersion = releaseVersion
     }
 }

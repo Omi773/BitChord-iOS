@@ -5,6 +5,7 @@ import XCTest
 final class LaunchUITests: XCTestCase {
     func testAppLaunches() {
         let app = XCUIApplication()
+        app.launchArguments = ["-uitesting"]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
     }

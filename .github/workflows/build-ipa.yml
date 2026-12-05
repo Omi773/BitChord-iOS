@@ -217,3 +217,37 @@ jobs:
           path: build/*.ipa
           if-no-files-found: error
           retention-days: 14
+
+  publish-release:
+    name: Publish GitHub release
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+    needs: build
+    runs-on: xcode-27
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download the IPA artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          gh run download "$GITHUB_RUN_ID" --name BitChord-IPA --dir release-assets
+          IPA_PATH=$(find release-assets -type f -name 'BitChord-*-unsigned.ipa' -print -quit)
+          test -n "$IPA_PATH" || { echo "Unsigned IPA not found in workflow artifact"; exit 1; }
+          VERSION=${IPA_PATH##*/BitChord-}
+          VERSION=${VERSION%-unsigned.ipa}
+          echo "IPA_PATH=$IPA_PATH" >> "$GITHUB_ENV"
+          echo "RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Publish the release and attach the IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${RELEASE_VERSION}" "$IPA_PATH" \
+            --title "BitChord ${RELEASE_VERSION}" \
+            --notes-file RELEASE_NOTES.md \
+            --target "$GITHUB_SHA"

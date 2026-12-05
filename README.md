@@ -11,12 +11,12 @@
 <br/>
 
 [![Version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fbitchord.hero154.com%2Fsource.json&query=%24.apps%5B0%5D.versions%5B0%5D.version&label=version&style=for-the-badge&labelColor=0d1117&color=e5404f)](#install)
-[![License](https://img.shields.io/github/license/maanya145/BitChord-iOS?style=for-the-badge&labelColor=0d1117)](LICENSE)
+[![License](https://img.shields.io/github/license/Omi773/BitChord-iOS?style=for-the-badge&labelColor=0d1117)](LICENSE)
 [![Platform](https://img.shields.io/badge/iOS-17%2B-0d1117?style=for-the-badge)](#requirements)
 
 <br/>
 
-[Install](#install) · [Features](#features) · [Building from source](#building-from-source) · [Contributing](#contributing) · [Credits](#credits) · [Disclaimer](#disclaimer-and-legal-notice)
+[Install](#install) · [Features](#features) · [Building from source](#building-from-source) · [Contributing](#contributing) · [Terms](TERMS.md) · [Privacy](PRIVACY.md) · [Credits](#credits) · [Disclaimer](#disclaimer-and-legal-notice)
 
 </div>
 
@@ -114,7 +114,7 @@ To update, install the new version over the old one. Downloads, library and sett
 ### Open the project
 
 ```sh
-git clone https://github.com/maanya145/BitChord-iOS.git bitchord-ios
+git clone https://github.com/Omi773/BitChord-iOS.git bitchord-ios
 cd bitchord-ios
 open BitChord.xcworkspace
 ```
@@ -211,6 +211,10 @@ The top of `BitChordKit/Package.swift` lists the Android source each module port
 
 Contributions are welcome. Read the [contributing guide](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md) before you open a pull request. Pull requests target `main`. For anything larger than a bug fix, open an issue first.
 
+## Maintainer and contact
+
+BitChord for iOS is maintained by [Omi Shikder (@Omi773)](https://github.com/Omi773). For project questions, privacy requests or private conduct reports, email [omishkdr@gmail.com](mailto:omishkdr@gmail.com). Repository details and project updates are on [GitHub](https://github.com/Omi773/BitChord-iOS).
+
 ## Credits
 
 ### BitChord for Android
@@ -241,8 +245,8 @@ Lyrics come from LRCLIB, Musixmatch, Genius, KuGou, PaxSenix, BetterLyrics, Bini
 
 BitChord for iOS is an independent, community-driven third-party audio player and client. It is not associated with Google LLC, YouTube, YouTube Music, Apple Inc. or any of their parent companies.
 
-- **No media hosting.** BitChord does not host, upload or store copyrighted music. It plays files you import, files on your own network shares, and streams from public or user-authenticated APIs.
-- **Fair use and API usage.** This software is made for personal research, education and fair use. You are responsible for making sure your use complies with your local copyright laws and the YouTube Terms of Service.
+- **Media access.** BitChord does not operate a music catalogue or media-hosting service. It can stream, cache or download media on your device and play files you import or access from your own network shares. The App does not grant rights to that content.
+- **Lawful use.** You are responsible for ensuring that your use of the App, media and connected services complies with applicable law and the terms of the relevant providers. See the [Terms of Use](TERMS.md) and [Privacy Notice](PRIVACY.md).
 - **No guarantee of service.** BitChord does not guarantee that any third-party platform will keep working with it.
 - **Copyleft.** BitChord is free software under GPL-3.0. Anyone may sell or redistribute copies, but every distribution must come with the corresponding source under the same license.
 
