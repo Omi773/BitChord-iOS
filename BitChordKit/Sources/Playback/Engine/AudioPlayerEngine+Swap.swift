@@ -105,7 +105,7 @@ extension AudioPlayerEngine {
         deck.volume = 0
         // Opening the asset is part of the deadline too: a stalled source must not hold the standby
         // deck (and suspend transitions) forever while the current copy keeps playing.
-        let opened = await withSwapDeadline(Self.swapDeadline) { @Sendable [weak self] in
+        let opened = await withSwapDeadline(Self.swapDeadline) { [weak self] in
             guard let self else { return nil }
             return try? await self.makeEntry(for: item, on: deck, preciselyTimed: true)
         }

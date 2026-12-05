@@ -2,12 +2,13 @@ import Foundation
 
 /// Returns at the deadline even when an AVFoundation open ignores cancellation. The losing work is
 /// cancelled and its result discarded; unlike a task group, the caller does not wait for it to wind down.
-func withSwapDeadline<T: Sendable>(_ timeout: Duration, operation: @escaping @Sendable () async -> T?) async -> T? {
-    let gate = SwapDeadlineGate<T>()
+@MainActor
+func withSwapDeadline(_ timeout: Duration, operation: @escaping @MainActor () async -> DeckEntry?) async -> DeckEntry? {
+    let gate = SwapDeadlineGate()
     return await withTaskCancellationHandler {
-        await withCheckedContinuation { continuation in
+        await withCheckedContinuation { (continuation: CheckedContinuation<DeckEntry?, Never>) in
             gate.arm(continuation)
-            let work = Task.detached { gate.finish(await operation()) }
+            let work = Task { @MainActor in gate.finish(await operation()) }
             let timer = Task.detached {
                 try? await Task.sleep(for: timeout)
                 gate.expire()
@@ -19,14 +20,14 @@ func withSwapDeadline<T: Sendable>(_ timeout: Duration, operation: @escaping @Se
     }
 }
 
-private final class SwapDeadlineGate<Value: Sendable>: @unchecked Sendable {
+private final class SwapDeadlineGate: @unchecked Sendable {
     private let lock = NSLock()
-    private var continuation: CheckedContinuation<Value?, Never>?
+    private var continuation: CheckedContinuation<DeckEntry?, Never>?
     private var done = false
     private var cancelWork: (() -> Void)?
     private var cancelTimer: (() -> Void)?
 
-    func arm(_ continuation: CheckedContinuation<Value?, Never>) {
+    func arm(_ continuation: CheckedContinuation<DeckEntry?, Never>) {
         let expired = lock.withLock {
             if done { return true }
             self.continuation = continuation
@@ -48,8 +49,8 @@ private final class SwapDeadlineGate<Value: Sendable>: @unchecked Sendable {
         }
     }
 
-    func finish(_ value: Value?) {
-        let (waiting, stopTimer): (CheckedContinuation<Value?, Never>?, (() -> Void)?) = lock.withLock {
+    func finish(_ value: DeckEntry?) {
+        let (waiting, stopTimer): (CheckedContinuation<DeckEntry?, Never>?, (() -> Void)?) = lock.withLock {
             guard !done else { return (nil, nil) }
             done = true
             defer {
@@ -64,7 +65,7 @@ private final class SwapDeadlineGate<Value: Sendable>: @unchecked Sendable {
     }
 
     func expire() {
-        let (waiting, stopWork, stopTimer): (CheckedContinuation<Value?, Never>?, (() -> Void)?, (() -> Void)?) = lock.withLock {
+        let (waiting, stopWork, stopTimer): (CheckedContinuation<DeckEntry?, Never>?, (() -> Void)?, (() -> Void)?) = lock.withLock {
             guard !done else { return (nil, nil, nil) }
             done = true
             defer {
