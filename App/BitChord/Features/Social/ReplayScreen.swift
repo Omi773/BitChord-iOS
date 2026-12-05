@@ -305,7 +305,7 @@ struct ReplayPeriodPicker: View {
                         .padding(.vertical, 8)
                         .background(active ? ink.opacity(0.92) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileButtonStyle())
                 .accessibilityAddTraits(active ? [.isSelected] : [])
                 .accessibilityIdentifier("replay.period.\(period.rawValue)")
             }
@@ -343,7 +343,7 @@ struct ReplayActionRow: View {
             .background(ink.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactileButtonStyle())
         .padding(.horizontal, ReplayMetrics.gutter)
         .padding(.vertical, 18)
     }
@@ -384,7 +384,7 @@ struct ReplayChartRow: View {
             .padding(.vertical, 7)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactileButtonStyle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(row.rank). \(row.title)")
         .accessibilityIdentifier("replay.row")

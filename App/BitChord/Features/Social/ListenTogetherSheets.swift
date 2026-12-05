@@ -102,7 +102,7 @@ struct PartyLanding: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 48)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactileButtonStyle())
             .disabled(!enabled)
             .opacity(enabled ? 1 : 0.4)
             .padding(.top, 6)
@@ -125,7 +125,7 @@ struct PartyPrimaryButton: View {
         Button(action: action) {
             PartyPrimaryLabel(title: title, systemImage: systemImage, enabled: enabled)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactileButtonStyle())
         .disabled(!enabled)
     }
 }

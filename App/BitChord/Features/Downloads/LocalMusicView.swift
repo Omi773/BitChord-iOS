@@ -75,8 +75,8 @@ struct LocalMusicView: View {
                 }
             }
             .padding(.horizontal, AppTheme.gutter)
-            .padding(.top, 6)
-            .padding(.bottom, 4)
+            .padding(.top, 8)
+            .padding(.bottom, 8)
             LocalTabRow(selection: state.tab) { tab in
                 if tab != state.tab { Haptics.shared.play(.select) }
                 withAnimation(.snappy(duration: 0.3)) { state.select(tab) }
@@ -191,8 +191,8 @@ struct LocalMusicView: View {
         }
         .padding(.leading, 12)
         .padding(.trailing, 6)
-        .frame(minHeight: 44)
-        .nativeGlassSurface(in: RoundedRectangle(cornerRadius: 11, style: .continuous),
+        .frame(minHeight: 48)
+        .nativeGlassSurface(in: Capsule(),
                             fallback: Color(.tertiarySystemFill), solidFallback: Color(.tertiarySystemFill))
     }
 
@@ -254,8 +254,8 @@ struct LocalMusicView: View {
             .accessibilityIdentifier("downloads.cancelSelection")
         }
         .padding(.horizontal, 4)
-        .frame(minHeight: 44)
-        .nativeGlassSurface(in: RoundedRectangle(cornerRadius: 11, style: .continuous),
+        .frame(minHeight: 48)
+        .nativeGlassSurface(in: Capsule(),
                             fallback: Color(.tertiarySystemFill), solidFallback: Color(.tertiarySystemFill))
     }
 
@@ -552,7 +552,7 @@ struct LocalTabRow: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileButtonStyle())
                 .accessibilityAddTraits(selected ? [.isSelected] : [])
                 .accessibilityIdentifier("downloads.tab.\(tab)")
             }
@@ -560,6 +560,7 @@ struct LocalTabRow: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color(.separator)).frame(height: 0.5)
         }
+        .animation(.snappy(duration: 0.25), value: selection)
     }
 
     private struct TabLabelStyle: LabelStyle {

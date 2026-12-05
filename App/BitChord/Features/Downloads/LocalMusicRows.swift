@@ -72,14 +72,15 @@ struct LocalSectionHeader: View {
     let title: String
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 9) {
             Image(systemName: symbol)
                 .font(.caption.weight(.semibold))
                 .imageScale(.small)
+                .foregroundStyle(Color.accentColor)
             Text(title)
-                .font(.caption.weight(.semibold))
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
         }
-        .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -91,14 +92,23 @@ struct LocalMessageState: View {
     let message: String
 
     var body: some View {
-        Text(message)
-            .font(.body)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, AppTheme.gutter + 12)
-            .padding(.vertical, 48)
-            .frame(maxWidth: .infinity)
-            .accessibilityIdentifier("downloads.message")
+        VStack(spacing: 16) {
+            Image(systemName: "music.note.list")
+                .font(.system(size: 24, weight: .medium))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 56, height: 56)
+                .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .accessibilityHidden(true)
+            Text(message)
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, AppTheme.gutter + 12)
+        .padding(.vertical, 48)
+        .frame(maxWidth: .infinity)
+        .accessibilityIdentifier("downloads.message")
     }
 }
 
@@ -164,8 +174,15 @@ struct LocalSongRow: View {
             trailing
         }
         .padding(.horizontal, AppTheme.gutter)
-        .padding(.vertical, 4)
-        .background((isCurrent || selected) ? Color.accentColor.opacity(0.14) : .clear)
+        .padding(.vertical, 6)
+        .background {
+            if isCurrent || selected {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color.accentColor.opacity(selected ? 0.14 : 0.08))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+            }
+        }
         .animation(.easeOut(duration: 0.2), value: selected)
         .modifier(TapAndHold(onTap: onTap, onHold: onHold))
         .modifier(SwipeToQueue(enabled: true, playNext: settings.swipeToPlayNext, action: onSwipe))

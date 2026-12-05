@@ -308,6 +308,8 @@ struct PlayerTransportRow: View {
 
 /// A glyph that dips when pressed, with a soft disc behind it, as Apple Music's transport does.
 struct PlayerGlyphButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(
@@ -315,26 +317,31 @@ struct PlayerGlyphButtonStyle: ButtonStyle {
                     .fill(Color.white.opacity(configuration.isPressed ? 0.12 : 0))
                     .padding(6)
             )
-            .scaleEffect(configuration.isPressed ? 0.86 : 1)
-            .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
+            .opacity(configuration.isPressed ? 0.9 : 1)
+            .animation(reduceMotion ? .easeOut(duration: 0.12) : AppTheme.Motion.press, value: configuration.isPressed)
             .contentShape(Rectangle())
     }
 }
 
 private struct PlayerPrimaryGlyphButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     @ViewBuilder
     func makeBody(configuration: Configuration) -> some View {
         if #available(iOS 26, *) {
             configuration.label
                 .glassEffect(.regular.interactive(), in: Circle())
-                .scaleEffect(configuration.isPressed ? 0.94 : 1)
-                .animation(.spring(response: 0.3, dampingFraction: 0.7), value: configuration.isPressed)
+                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+                .opacity(configuration.isPressed ? 0.9 : 1)
+                .animation(reduceMotion ? .easeOut(duration: 0.12) : AppTheme.Motion.press, value: configuration.isPressed)
                 .contentShape(Rectangle())
         } else {
             configuration.label
                 .background(Circle().fill(Color.white.opacity(configuration.isPressed ? 0.12 : 0)).padding(6))
-                .scaleEffect(configuration.isPressed ? 0.86 : 1)
-                .animation(.spring(response: 0.3, dampingFraction: 0.6), value: configuration.isPressed)
+                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
+                .opacity(configuration.isPressed ? 0.9 : 1)
+                .animation(reduceMotion ? .easeOut(duration: 0.12) : AppTheme.Motion.press, value: configuration.isPressed)
                 .contentShape(Rectangle())
         }
     }

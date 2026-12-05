@@ -112,7 +112,8 @@ struct CollectionsSectionHeader: View {
             }
         }
         .padding(.horizontal, CollectionsMetrics.gutter)
-        .padding(.vertical, 10)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
     }
 }
 
@@ -127,8 +128,8 @@ struct LibraryShelfCard: View {
         VStack(alignment: .leading, spacing: 0) {
             cover
                 .aspectRatio(1, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
+                .clipShape(RoundedRectangle(cornerRadius: AppTheme.artCorner, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: AppTheme.artCorner, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
             HStack(spacing: 4) {
                 if isPinned {
                     Image(systemName: "pin.fill")
@@ -207,7 +208,7 @@ struct NewShelfCard: View {
             action()
         } label: {
             VStack(alignment: .leading, spacing: 0) {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RoundedRectangle(cornerRadius: AppTheme.artCorner, style: .continuous)
                     .fill(Color(.secondarySystemFill))
                     .aspectRatio(1, contentMode: .fit)
                     .overlay {
@@ -228,7 +229,7 @@ struct NewShelfCard: View {
             .frame(width: width)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactileButtonStyle())
         .accessibilityIdentifier("library.newPlaylist")
     }
 }

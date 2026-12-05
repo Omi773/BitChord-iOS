@@ -178,11 +178,9 @@ struct LibraryGridShelf<Leading: View>: View {
                 LazyHStack(alignment: .top, spacing: CollectionsMetrics.gridSpacing) {
                     if let leading { leading }
                     ForEach(Array(row.items.enumerated()), id: \.offset) { _, item in
-                        LibraryShelfCard(item: item, isPinned: item.browseId.map(pinned.contains) ?? false)
-                            .onTapGesture { onOpen(item) }
-                            .onLongPressGesture(minimumDuration: 0.4) { onLongPress(item) }
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityIdentifier("libraryCard")
+                        ShelfCardButton(item: item, accessibilityIdentifier: "libraryCard", onOpen: onOpen, onMenu: onLongPress) {
+                            LibraryShelfCard(item: item, isPinned: item.browseId.map(pinned.contains) ?? false)
+                        }
                     }
                 }
                 .padding(.horizontal, CollectionsMetrics.gutter)

@@ -81,8 +81,8 @@ struct ShelfCard: View {
     var width: CGFloat = 150
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ArtworkImage(artwork, pixels: ArtworkSize.card, cornerRadius: isCircular ? width / 2 : 10)
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.small) {
+            ArtworkImage(artwork, pixels: ArtworkSize.card, cornerRadius: isCircular ? width / 2 : AppTheme.cardCorner)
                 .frame(width: width, height: width)
             Text(title)
                 .font(AppTheme.Typeface.bodySmall.weight(.semibold))
@@ -115,7 +115,7 @@ struct ShelfCarousel: View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: shelf.title, subtitle: shelf.subtitle, action: onShowAll)
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 12) {
+                LazyHStack(alignment: .top, spacing: AppTheme.Spacing.large) {
                     ForEach(Array(shelf.items.enumerated()), id: \.offset) { _, item in
                         card(item)
                     }
@@ -128,21 +128,16 @@ struct ShelfCarousel: View {
 
     private func card(_ item: ShelfItem) -> some View {
         let isArtist = item.browseId.map { BrowseType.of(browseId: $0) == .artist } ?? false
-        return ShelfCard(title: item.title, subtitle: item.subtitle, artwork: item.thumbnailUrl, isCircular: isArtist)
-            .contentShape(Rectangle())
-            .onTapGesture { tap(item) }
-            .onLongPressGesture(minimumDuration: 0.4) {
-                Haptics.shared.play(.tap)
-                switch item.cardAction {
-                case .play(let song): router.present(.songActions(song))
-                case .open:
-                    if let browse = item.browseItem { router.present(.browseActions(browse)) }
-                case nil: break
-                }
+        return ShelfCardButton(item: item, accessibilityIdentifier: "shelfCard", onOpen: { _ in tap(item) }, onMenu: { item in
+            switch item.cardAction {
+            case .play(let song): router.present(.songActions(song))
+            case .open:
+                if let browse = item.browseItem { router.present(.browseActions(browse)) }
+            case nil: break
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityIdentifier("shelfCard")
+        }) {
+            ShelfCard(title: item.title, subtitle: item.subtitle, artwork: item.thumbnailUrl, isCircular: isArtist)
+        }
     }
 
     private func tap(_ item: ShelfItem) {

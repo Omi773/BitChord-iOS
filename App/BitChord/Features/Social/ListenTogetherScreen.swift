@@ -181,7 +181,7 @@ struct ListenTogetherPage: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactileButtonStyle())
         // Locked while in a party: changing the address under a live membership would leave this
         // device holding a token for a server it no longer talks to.
         .disabled(model.inParty || model.busy)
@@ -276,11 +276,12 @@ private struct InAPartySections: View {
         Section {
             // Wide tracking: a string read out loud and typed by somebody else, not a word.
             Text(state.code ?? "")
-                .font(.system(size: 36, weight: .regular, design: .default))
-                .tracking(8)
+                .font(.system(size: 34, weight: .medium, design: .rounded).monospaced())
+                .tracking(6)
                 .frame(maxWidth: .infinity)
-                .padding(.top, 10)
-                .padding(.bottom, 6)
+                .padding(.vertical, 16)
+                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
                 .accessibilityLabel(L10n.listenTogetherCode)
                 .accessibilityValue((state.code ?? "").map(String.init).joined(separator: " "))
                 .accessibilityIdentifier("party.code")
@@ -489,7 +490,7 @@ struct PartyRow: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactileButtonStyle())
     }
 }
 
@@ -498,9 +499,10 @@ struct PartyRowIcon: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.body)
+            .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(Color.accentColor)
-            .frame(width: 26)
+            .frame(width: 34, height: 34)
+            .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .accessibilityHidden(true)
     }
 }

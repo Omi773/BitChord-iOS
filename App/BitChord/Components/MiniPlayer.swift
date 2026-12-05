@@ -53,9 +53,9 @@ struct MiniPlayer: View {
 
     private func content(_ song: Song) -> some View {
         let shape = Capsule(style: .continuous)
-        return HStack(spacing: 10) {
+        return HStack(spacing: AppTheme.Spacing.medium) {
             ArtworkImage(song: song, pixels: ArtworkSize.row)
-                .frame(width: 40, height: 40)
+                .frame(width: 44, height: 44)
                 .opacity(router.nowPlaying.coversMiniArt ? 0 : 1)
                 .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { rect in
                     router.nowPlaying.reportMiniArt(MiniArt(rect: rect, corner: AppTheme.artCorner), on: tab)
@@ -86,10 +86,10 @@ struct MiniPlayer: View {
             } label: {
                 Image(systemName: AppSymbol.next)
                     .font(.system(size: 22, weight: .semibold))
-                    .frame(width: 40, height: 40)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactileButtonStyle())
             .disabled(player.controlsLocked)
             .opacity(player.controlsLocked ? 0.3 : 1)
             .accessibilityLabel(L10n.widgetNext)
@@ -128,7 +128,7 @@ struct MiniPlayer: View {
     private var playPauseButton: some View {
         if player.isBuffering && player.playWhenReady {
             ProgressView()
-                .frame(width: 40, height: 40)
+                .frame(width: 44, height: 44)
                 .accessibilityIdentifier("miniPlayer.loading")
         } else {
             Button {
@@ -137,10 +137,10 @@ struct MiniPlayer: View {
             } label: {
                 Image(systemName: player.playWhenReady ? AppSymbol.pause : AppSymbol.play)
                     .font(.system(size: 24, weight: .semibold))
-                    .frame(width: 40, height: 40)
+                    .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactileButtonStyle())
             .accessibilityLabel(player.playWhenReady ? L10n.pause : L10n.play)
             .accessibilityIdentifier("miniPlayer.playPause")
         }

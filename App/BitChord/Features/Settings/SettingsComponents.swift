@@ -12,25 +12,26 @@ import UIKit
 
 /// Glyph width and the gap after it (Android `ICON_SIZE` 22 dp, `ICON_GAP` 14 dp).
 enum SettingsMetrics {
-    static let iconSize: CGFloat = 22
-    static let iconGap: CGFloat = 14
+    static let iconSize: CGFloat = 28
+    static let iconGap: CGFloat = 12
     /// Where a row's text starts, which is also where `List` insets its separators.
     static let textInset: CGFloat = iconSize + iconGap
 }
 
-/// The row glyph: an SF Symbol in the label colour, the Material rounded icon's stand-in.
+/// A quietly tinted symbol tile keeps settings categories scannable without turning every row into a card.
 struct SettingsIcon: View {
     let symbol: String
     // Scaled with the text beside it, so a glyph doesn't shrink to a speck next to an
     // accessibility-size title.
-    @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 17
+    @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 16
     @ScaledMetric(relativeTo: .body) private var box: CGFloat = SettingsMetrics.iconSize
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: glyph, weight: .regular))
-            .foregroundStyle(.primary)
+            .font(.system(size: glyph, weight: .semibold))
+            .foregroundStyle(Color.accentColor)
             .frame(width: box, height: box)
+            .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .accessibilityHidden(true)
     }
 }
@@ -269,6 +270,7 @@ struct SettingsRowButtonStyle: ButtonStyle {
                     .padding(.horizontal, -16)
                     .padding(.vertical, -12)
             )
+            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
     }
 }
 

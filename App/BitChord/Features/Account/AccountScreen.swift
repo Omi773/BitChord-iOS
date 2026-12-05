@@ -187,8 +187,8 @@ struct AccountCard: View {
     }
 
     var body: some View {
-        let content = HStack(spacing: 14) {
-            AccountAvatar(url: account?.thumbnailUrl, size: 52)
+        let content = HStack(spacing: 16) {
+            AccountAvatar(url: account?.thumbnailUrl, size: 58)
             VStack(alignment: .leading, spacing: 2) {
                 Text(account?.name ?? (signedIn ? L10n.signedIn : L10n.notSignedIn))
                     .font(AppTheme.Typeface.titleLarge)
@@ -200,7 +200,7 @@ struct AccountCard: View {
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if !signedIn { SettingsChevron() }
+            if !signedIn || onClick != nil { SettingsChevron() }
         }
         .contentShape(Rectangle())
 

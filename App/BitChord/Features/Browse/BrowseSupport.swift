@@ -89,14 +89,14 @@ enum BrowseMetrics {
     /// `PAGE_GUTTER`: every heading, row and shelf lines up on it. The app's own gutter rather than
     /// Android's 10 dp, so these pages line up with the shared rows (SongRow) and every other tab.
     static let gutter: CGFloat = AppTheme.gutter
-    /// `SHELF_CARD_WIDTH`.
-    static let shelfCardWidth: CGFloat = 150
+    /// A little more room for artwork and multi-line titles on current phone displays.
+    static let shelfCardWidth: CGFloat = 156
     /// Space between cards in a shelf.
-    static let cardSpacing: CGFloat = 14
+    static let cardSpacing: CGFloat = AppTheme.Spacing.large
     /// `HERO_CARD_RATIO` (width / height).
     static let heroCardRatio: CGFloat = 0.92
-    /// Space under a shelf (`padding(bottom = 26.dp)`).
-    static let shelfBottom: CGFloat = 26
+    /// Clear separation between editorial groups in the feed.
+    static let shelfBottom: CGFloat = AppTheme.Spacing.section
     /// Where a divider under a search row starts (`ROW_DIVIDER_INSET`).
     static let rowDividerInset: CGFloat = gutter + 60
 

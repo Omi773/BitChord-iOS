@@ -26,6 +26,7 @@ struct RootTabView: View {
                     .tag(tab)
             }
         }
+        .tint(AppTheme.accentRed)
         .sheet(item: $router.sheet) { sheet in
             presented(SheetDestination(sheet: sheet))
         }
@@ -154,7 +155,7 @@ private struct BottomAccessory: View {
     @Environment(PlayerController.self) private var player
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: AppTheme.Spacing.small) {
             if let notice = player.notice {
                 QueueNoticeView(notice: notice)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -169,7 +170,7 @@ private struct BottomAccessory: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .padding(.bottom, player.currentSong == nil && player.notice == nil ? 0 : 8)
+        .padding(.bottom, player.currentSong == nil && player.notice == nil ? 0 : AppTheme.Spacing.small)
         .animation(.spring(duration: 0.3), value: player.notice?.id)
         .animation(.spring(duration: 0.3), value: player.currentSong == nil)
     }

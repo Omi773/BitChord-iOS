@@ -32,7 +32,7 @@ struct BrowseSectionHeader: View {
             if let trailing { trailing }
         }
         .padding(.horizontal, BrowseMetrics.gutter)
-        .padding(.vertical, 10)
+        .padding(.vertical, AppTheme.Spacing.medium)
     }
 }
 
@@ -49,9 +49,10 @@ struct HomeShelfRow: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: BrowseMetrics.cardSpacing) {
                     ForEach(Array(shelf.items.enumerated()), id: \.offset) { index, item in
-                        HomeShelfCard(item: item)
-                            .cardGestures(item: item, onOpen: onOpen, onMenu: onMenu)
-                            .prefetchingCovers(after: index, in: shelf.items, ahead: 6, pixels: ArtworkSize.card) { [$0.thumbnailUrl] }
+                        ShelfCardButton(item: item, accessibilityIdentifier: "shelfCard", onOpen: onOpen, onMenu: onMenu) {
+                            HomeShelfCard(item: item)
+                        }
+                        .prefetchingCovers(after: index, in: shelf.items, ahead: 6, pixels: ArtworkSize.card) { [$0.thumbnailUrl] }
                     }
                 }
                 .padding(.horizontal, BrowseMetrics.gutter)
@@ -78,12 +79,12 @@ struct HomeShelfCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CroppedArtwork(raw: item.thumbnailUrl, pixels: ArtworkSize.card, width: BrowseMetrics.shelfCardWidth, cornerRadius: 12)
+            CroppedArtwork(raw: item.thumbnailUrl, pixels: ArtworkSize.card, width: BrowseMetrics.shelfCardWidth, cornerRadius: AppTheme.cardCorner)
             Text(item.title)
                 .font(BrowseFont.title)
                 .foregroundStyle(.primary)
                 .lineLimit(1)
-                .padding(.top, 10)
+                .padding(.top, AppTheme.Spacing.medium)
             Text(ShelfLocalization.cardSubtitle(item.subtitle))
                 .font(BrowseFont.body)
                 .foregroundStyle(.secondary)
@@ -91,8 +92,6 @@ struct HomeShelfCard: View {
         }
         .frame(width: BrowseMetrics.shelfCardWidth, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("shelfCard")
     }
 }
 
@@ -123,9 +122,10 @@ private struct HeroCardsRow: View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: BrowseMetrics.cardSpacing) {
                 ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                    HeroCard(item: item, width: cardWidth)
-                        .cardGestures(item: item, onOpen: onOpen, onMenu: onMenu)
-                        .prefetchingCovers(after: index, in: items, ahead: 2, pixels: ArtworkSize.header) { [$0.thumbnailUrl] }
+                    ShelfCardButton(item: item, accessibilityIdentifier: "heroCard", onOpen: onOpen, onMenu: onMenu) {
+                        HeroCard(item: item, width: cardWidth)
+                    }
+                    .prefetchingCovers(after: index, in: items, ahead: 2, pixels: ArtworkSize.header) { [$0.thumbnailUrl] }
                 }
             }
             .padding(.horizontal, BrowseMetrics.gutter)
@@ -140,7 +140,7 @@ struct HeroCard: View {
     let width: CGFloat
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: AppTheme.heroCorner, style: .continuous)
         // The artwork is square and the card isn't: it fills the card's own frame and is cropped
         // to it, rather than sizing the card.
         Color.clear
@@ -151,8 +151,6 @@ struct HeroCard: View {
             .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
             .contentShape(shape)
             .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityIdentifier("heroCard")
     }
 
     private var caption: some View {
@@ -169,9 +167,9 @@ struct HeroCard: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16)
-            .padding(.top, 34)
-            .padding(.bottom, 14)
+            .padding(.horizontal, AppTheme.Spacing.large)
+            .padding(.top, AppTheme.Spacing.generous)
+            .padding(.bottom, AppTheme.Spacing.medium)
             .background(LinearGradient(colors: [.clear, .black.opacity(0.78)], startPoint: .top, endPoint: .bottom))
     }
 }
@@ -286,24 +284,6 @@ private struct RecentTrackRow: View {
             }
         }
         .accessibilityIdentifier("recentTrack")
-    }
-}
-
-extension View {
-    /// Tap opens a card; holding it (Android's `combinedClickable` long click) opens its menu.
-    func cardGestures(item: ShelfItem, onOpen: @escaping (ShelfItem) -> Void, onMenu: ((ShelfItem) -> Void)?) -> some View {
-        self
-            .contentShape(Rectangle())
-            .onTapGesture { onOpen(item) }
-            .onLongPressGesture(minimumDuration: 0.4) { onMenu?(item) }
-            .accessibilityAction { onOpen(item) }
-            .accessibilityActions {
-                // Only where holding the card opens something: not on a mood page's cards, and
-                // not on an artist (MainActivity's onBrowseLongPress skips artists).
-                if let onMenu, item.hasCardMenu {
-                    Button(L10n.more) { onMenu(item) }
-                }
-            }
     }
 }
 

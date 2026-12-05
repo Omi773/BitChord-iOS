@@ -276,12 +276,19 @@ struct LyricsPanelContent: View {
                 LyricsSkeleton()
                     .accessibilityHidden(true)
             } else {
-                Text(L10n.noLyricsForTrack)
-                    .font(.headline)
-                    .foregroundStyle(.white.opacity(0.6))
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityIdentifier("lyrics.empty")
+                VStack(spacing: 14) {
+                    Image(systemName: "text.quote")
+                        .font(.system(size: 30, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.38))
+                        .accessibilityHidden(true)
+                    Text(L10n.noLyricsForTrack)
+                        .font(.headline)
+                        .foregroundStyle(.white.opacity(0.62))
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("lyrics.empty")
+                }
+                .padding(.horizontal, AppTheme.gutter)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -1130,7 +1137,7 @@ struct LyricsTranslationDisc: View {
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactileButtonStyle())
         .disabled(!enabled)
         .accessibilityLabel(label)
         .accessibilityIdentifier(kind == .translate ? "lyrics.translate" : "lyrics.romanize")
