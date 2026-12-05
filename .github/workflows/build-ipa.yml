@@ -1,32 +1,216 @@
+# Builds BitChord for a real iPhone and saves an ad-hoc signed IPA for sideloading.
+# Run on pull requests to main, or manually from Actions -> Build IPA -> Run workflow.
+# The IPA is uploaded as the BitChord-IPA artifact and kept for 14 days.
+#
+# ONNX Runtime: the Microsoft Swift package repository was removed. This workflow downloads the
+# mirrored source and checksum-verified binary archives, then points BitChordKit at local frameworks.
 name: Build IPA
 
 on:
-  push:
+  pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      skip_caches:
+        description: Skip caches for a fully clean build
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: bitchord-build-ipa-${{ github.sha }}
+  cancel-in-progress: false
 
 env:
   DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+  ORT_DIR: ThirdParty/onnxruntime-swift-package-manager
 
 jobs:
-  build-ipa:
+  build:
     name: Build sideloading IPA
     runs-on: xcode-27
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Build and verify IPA
+      - name: Show tools
+        run: |
+          xcodebuild -version
+          sysctl -n hw.ncpu
+
+      # Cache the mirror source and its original binary archives, before the manifest is patched.
+      - name: Restore the ONNX Runtime download
+        id: onnx
+        if: ${{ !inputs.skip_caches }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ThirdParty/onnxruntime-swift-package-manager
+          key: bitchord-onnx-v1-1.24.3
+
+      - name: Download ONNX Runtime
+        if: ${{ steps.onnx.outputs.cache-hit != 'true' }}
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          rm -rf "$ORT_DIR"
+          mkdir -p ThirdParty
+          git clone --depth 1 --branch 1.24.3 https://github.com/FutureWorkshops/onnxruntime-swift-package-manager.git "$ORT_DIR"
+          cd "$ORT_DIR"
+          test "$(git rev-parse HEAD)" = "4107b7abd4cdeb3212de58be2b24fc9844ad44ac"
+          rm -rf .git
+          cp Package.swift Package.swift.orig
+          for f in pod-archive-onnxruntime-c-1.24.2.zip pod-archive-onnxruntime-extensions-c-0.13.0.zip; do
+            ok=0
+            for attempt in 1 2 3; do
+              if curl -fL --retry 2 --connect-timeout 20 --max-time 300 -sS -o "$f" \
+                   "https://github.com/FutureWorkshops/onnxruntime-swift-package-manager/releases/download/1.24.3/$f"; then
+                ok=1; break
+              fi
+              echo "Download of $f failed (attempt $attempt)"; sleep 10
+            done
+            [ "$ok" = 1 ] || { echo "Could not download $f"; exit 1; }
+            ls -l "$f"
+          done
+
+      - name: Save the ONNX Runtime download
+        if: ${{ !inputs.skip_caches && steps.onnx.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ThirdParty/onnxruntime-swift-package-manager
+          key: bitchord-onnx-v1-1.24.3
+
+      # Rebuild local binary targets from the pristine archives every run, including cache hits.
+      - name: Prepare ONNX Runtime
+        run: |
+          set -euo pipefail
+          cd "$ORT_DIR"
+          test -f Package.swift.orig || { echo "Package.swift.orig missing: delete the bitchord-onnx cache and run again"; exit 1; }
+          shasum -a 256 -c <<'SUMS'
+          f7100a992d2a8135168c8afd831e6a58b465349101982aa58b3e11d36e600b54  pod-archive-onnxruntime-c-1.24.2.zip
+          346522d1171d4c99cb0908fa8e4e9330a4a6aad39cd83ce36eb654437b33e6b5  pod-archive-onnxruntime-extensions-c-0.13.0.zip
+          SUMS
+          rm -rf onnxruntime.xcframework onnxruntime_extensions.xcframework
+          unzip -q -o pod-archive-onnxruntime-c-1.24.2.zip 'onnxruntime.xcframework/*'
+          unzip -q -o pod-archive-onnxruntime-extensions-c-0.13.0.zip 'onnxruntime_extensions.xcframework/*'
+          test -f onnxruntime.xcframework/Info.plist
+          test -f onnxruntime_extensions.xcframework/Info.plist
+          python3 - <<'PY'
+          s = open("Package.swift.orig").read()
+          marker = "// Add the ORT CocoaPods C/C++ pod archive as a binary target."
+          if marker not in s:
+              raise SystemExit("ONNX Runtime manifest marker not found")
+          s = s[:s.index(marker)] + (
+              "// Local xcframeworks, unpacked and checksum-verified by the CI workflow.\n"
+              'package.targets.append(Target.binaryTarget(name: "onnxruntime", path: "onnxruntime.xcframework"))\n'
+              'package.targets.append(Target.binaryTarget(name: "onnxruntime_extensions", path: "onnxruntime_extensions.xcframework"))\n'
+          )
+          open("Package.swift", "w").write(s)
+          PY
+          tail -n 4 Package.swift
+          ls -d *.xcframework
+
+      - name: Point BitChordKit at the local ONNX Runtime
+        run: |
+          python3 - <<'PY'
+          import json, re
+          p = "BitChordKit/Package.swift"
+          s = open(p).read()
+          s, n = re.subn(
+              r'\.package\(url: "https://github\.com/(?:microsoft|FutureWorkshops)/onnxruntime-swift-package-manager", exact: "[0-9.]+"\),',
+              '.package(path: "../ThirdParty/onnxruntime-swift-package-manager"),',
+              s,
+          )
+          if n != 1:
+              raise SystemExit(f"Expected one ONNX Runtime dependency in {p}; found {n}")
+          open(p, "w").write(s)
+
+          p = "BitChordKit/Package.resolved"
+          r = json.load(open(p))
+          r["pins"] = [x for x in r["pins"] if x["identity"] != "onnxruntime-swift-package-manager"]
+          json.dump(r, open(p, "w"), indent=2)
+          PY
+          grep -n "onnxruntime" BitChordKit/Package.swift
+
+      # ---- Swift packages (AMSMB2) ----
+      - name: Restore the Swift package cache
+        id: spm
+        if: ${{ !inputs.skip_caches }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .derived-release/SourcePackages
+          key: bitchord-spm-v1-${{ runner.os }}-${{ hashFiles('BitChordKit/Package.resolved') }}
+
+      # Resolve through Xcode with a read-only token for remaining GitHub Swift packages.
+      - name: Fetch Swift packages
+        timeout-minutes: 25
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf "https://github.com/"
+          for attempt in 1 2 3; do
+            if perl -e 'alarm 420; exec @ARGV' xcodebuild -resolvePackageDependencies \
+                 -workspace BitChord.xcworkspace -scheme BitChord -derivedDataPath .derived-release \
+                 -skipPackagePluginValidation -skipMacroValidation -verbose; then
+              exit 0
+            fi
+            echo "Resolve attempt $attempt failed or timed out; retrying in 15 s"
+            pkill -f xcodebuild || true
+            sleep 15
+          done
+          exit 1
+
+      - name: Save the Swift package cache
+        if: ${{ !inputs.skip_caches && steps.spm.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .derived-release/SourcePackages
+          key: bitchord-spm-v1-${{ runner.os }}-${{ hashFiles('BitChordKit/Package.resolved') }}
+
+      # ---- Xcode compilation cache ----
+      - name: Turn on Xcode compilation caching
+        if: ${{ !inputs.skip_caches }}
+        run: |
+          echo 'COMPILATION_CACHE_ENABLE_CACHING = YES' > "$RUNNER_TEMP/ci.xcconfig"
+          echo "XCODE_XCCONFIG_FILE=$RUNNER_TEMP/ci.xcconfig" >> "$GITHUB_ENV"
+
+      - name: Restore the compilation cache
+        if: ${{ !inputs.skip_caches }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+            .derived-release/CompilationCache.noindex
+          key: bitchord-cc-v1-${{ runner.os }}-${{ github.sha }}
+          restore-keys: bitchord-cc-v1-${{ runner.os }}-
+
+      - name: Build the IPA
+        env:
+          JOBS: "3"
         run: scripts/make-ipa.sh
 
-      - name: Upload IPA
+      - name: Save the compilation cache
+        if: ${{ !inputs.skip_caches }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+            .derived-release/CompilationCache.noindex
+          key: bitchord-cc-v1-${{ runner.os }}-${{ github.sha }}
+
+      - name: Show cache sizes
+        if: ${{ !inputs.skip_caches }}
+        run: du -sh "$ORT_DIR" .derived-release/SourcePackages ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex .derived-release/CompilationCache.noindex 2>/dev/null || true
+
+      - name: Show the ONNX Runtime state after a failure
+        if: ${{ failure() }}
+        run: |
+          ls -la "$ORT_DIR" || true
+          tail -n 6 "$ORT_DIR/Package.swift" || true
+          ls -la .derived-release/SourcePackages/artifacts 2>&1 || true
+
+      - name: Upload the IPA
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: BitChord-IPA
