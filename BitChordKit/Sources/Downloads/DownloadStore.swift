@@ -311,10 +311,13 @@ public struct DownloadStore: Sendable {
         try prepare()
         let cleaned = Self.sanitise((originalName as NSString).deletingPathExtension)
         let rawExtension = (originalName as NSString).pathExtension.lowercased()
-        let ext = String(rawExtension.unicodeScalars.prefix(16).filter {
-            ($0.value >= 48 && $0.value <= 57) ||
-            ($0.value >= 97 && $0.value <= 122)
-        }.map(Character.init))
+        let ext = String(rawExtension.filter { character in
+            character.unicodeScalars.count == 1 &&
+            character.unicodeScalars.allSatisfy {
+                ($0.value >= 48 && $0.value <= 57) ||
+                ($0.value >= 97 && $0.value <= 122)
+            }
+        }.prefix(16))
         let shortened = Self.truncatedStem(cleaned)
         let stem = cleaned.isEmpty || shortened.isEmpty ? "Track" : shortened
         var candidate = importedDirectory.appending(path: ext.isEmpty ? stem : "\(stem).\(ext)", directoryHint: .notDirectory)
