@@ -35,6 +35,15 @@ private func fraction(_ manager: DownloadManager, _ id: String) -> Double? {
 /// Progress, cancel, retry: what a download does between the tap and the file.
 @MainActor
 final class DownloadTransferTests: XCTestCase {
+    func testPackageResumeCheckpointsMustStayWithinTheSegmentList() {
+        XCTAssertTrue(Downloader.isValidPackageCheckpoint(written: 0, nextSegment: 0, segmentCount: 3))
+        XCTAssertTrue(Downloader.isValidPackageCheckpoint(written: 500, nextSegment: 3, segmentCount: 3))
+        XCTAssertFalse(Downloader.isValidPackageCheckpoint(written: -1, nextSegment: 0, segmentCount: 3))
+        XCTAssertFalse(Downloader.isValidPackageCheckpoint(written: 0, nextSegment: -1, segmentCount: 3))
+        XCTAssertFalse(Downloader.isValidPackageCheckpoint(written: 0, nextSegment: 4, segmentCount: 3))
+        XCTAssertFalse(Downloader.isValidPackageCheckpoint(written: 0, nextSegment: 0, segmentCount: 0))
+    }
+
     func testRangedResumeCheckpointsMustStayWithinTheDeclaredFile() {
         XCTAssertTrue(Downloader.isValidRangeCheckpoint(total: 100, written: 0))
         XCTAssertTrue(Downloader.isValidRangeCheckpoint(total: 100, written: 100))
