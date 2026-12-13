@@ -203,6 +203,13 @@ public struct DownloadStore: Sendable {
         return values.isRegularFile == true
     }
 
+    private func isSymbolicLink(_ url: URL) -> Bool {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false)) else {
+            return false
+        }
+        return (attributes[.type] as? FileAttributeType) == .typeSymbolicLink
+    }
+
     /// Bytes on disk for a recorded path, or 0 when it is gone.
     public func size(relativePath: String) -> Int64 {
         guard let url = safeURL(forRelativePath: relativePath), isRegularFile(url) else { return 0 }
@@ -302,9 +309,25 @@ public struct DownloadStore: Sendable {
             throw DownloadError("Invalid download file name")
         }
         try prepare()
-        let target = tracksDirectory.appending(path: name, directoryHint: .notDirectory)
-        let part = tracksDirectory.appending(path: Self.partName(for: name, token: token), directoryHint: .notDirectory)
+        let targetName = name
+        let partName = Self.partName(for: name, token: token)
+        let targetPath = "Tracks/\(targetName)"
+        let partPath = "Tracks/\(partName)"
+        guard let target = safeURL(forRelativePath: targetPath),
+              !isSymbolicLink(target) else {
+            throw DownloadError("Invalid download target")
+        }
+        guard let part = safeURL(forRelativePath: partPath),
+              !isSymbolicLink(part) else {
+            throw DownloadError("Invalid partial download path")
+        }
         let fileManager = FileManager.default
+        if fileManager.fileExists(atPath: target.path(percentEncoded: false)), !isRegularFile(target) {
+            throw DownloadError("Download target is not a regular file")
+        }
+        if fileManager.fileExists(atPath: part.path(percentEncoded: false)), !isRegularFile(part) {
+            throw DownloadError("Partial download path is not a regular file")
+        }
         let keep = resumeAt ?? 0
         if keep > 0, fileManager.fileExists(atPath: part.path(percentEncoded: false)), Self.fileSize(part) >= keep {
             let handle = try FileHandle(forWritingTo: part)
