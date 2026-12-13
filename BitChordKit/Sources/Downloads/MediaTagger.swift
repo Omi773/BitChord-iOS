@@ -120,7 +120,13 @@ actor MediaTagger {
 
     private nonisolated func cachedArtwork(_ sourceUrl: String) -> DownloadArtwork? {
         let url = store.artworkDirectory.appending(path: Self.artworkFileName(sourceUrl))
-        guard let data = try? Data(contentsOf: url), !data.isEmpty else { return nil }
+        // Sidecars can outlive the download that created them, and may be modified outside this
+        // process. Read at most one byte beyond the same cap used for network responses rather
+        // than trusting a file-size check that could race with a replacement.
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: Self.maxArtworkBytes + 1),
+              !data.isEmpty, data.count <= Self.maxArtworkBytes else { return nil }
         return DownloadArtwork(data: data, mime: "image/jpeg")
     }
 
