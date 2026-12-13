@@ -97,6 +97,12 @@ final class DownloadNamingTests: XCTestCase {
         XCTAssertLessThanOrEqual(imported.lastPathComponent.utf8.count, 255)
     }
 
+    func testACharacterLargerThanTheFilenameBudgetUsesTheFallbackName() {
+        let oversizedGrapheme = "a" + String(repeating: "\u{0301}", count: 300)
+        let name = DownloadStore.fileName(for: song("fallback", title: oversizedGrapheme, artist: ""), extension: "flac")
+        XCTAssertEqual(name, "Track.flac")
+    }
+
     func testPathsAreRecordedRelativeToTheStoreRoot() throws {
         let store = DownloadStore(root: try makeTemporaryDirectory())
         let file = store.tracksDirectory.appending(path: "A - B.m4a")
