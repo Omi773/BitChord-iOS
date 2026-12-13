@@ -9,6 +9,14 @@ final class StreamURLProbeTests: XCTestCase {
         return URL(string: text)!
     }
 
+    func testProbeTimeoutIsBoundedBeforeNanosecondConversion() {
+        XCTAssertEqual(StreamURLProbe.boundedTimeout(2), 2)
+        XCTAssertEqual(StreamURLProbe.boundedTimeout(-1), 0.001)
+        XCTAssertEqual(StreamURLProbe.boundedTimeout(100), 60)
+        XCTAssertEqual(StreamURLProbe.boundedTimeout(.nan), 6)
+        XCTAssertEqual(StreamURLProbe.boundedTimeout(.infinity), 6)
+    }
+
     // MARK: Range
 
     /// Some clients serve the first megabyte and 403 everything after it, so the probe starts
