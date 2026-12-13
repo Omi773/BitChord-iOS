@@ -142,6 +142,30 @@ final class DownloadNamingTests: XCTestCase {
         XCTAssertNil(store.relativePath(of: URL(fileURLWithPath: "/tmp/elsewhere.m4a")))
     }
 
+    func testImportDestinationSkipsSymlinksAndRejectsAnEscapedImportsFolder() throws {
+        let store = DownloadStore(root: try makeTemporaryDirectory())
+        try store.prepare()
+        let outsideDirectory = store.root.deletingLastPathComponent().appending(path: "outside-imports")
+        try FileManager.default.createDirectory(at: outsideDirectory, withIntermediateDirectories: true)
+        let outsideFile = outsideDirectory.appending(path: "linked.flac")
+        try Data("private".utf8).write(to: outsideFile)
+        defer { try? FileManager.default.removeItem(at: outsideDirectory) }
+
+        let link = store.importedDirectory.appending(path: "linked.flac")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outsideFile)
+        let destination = try store.importDestination(for: "linked.flac")
+        XCTAssertEqual(destination.lastPathComponent, "linked (2).flac")
+        XCTAssertTrue(destination.path(percentEncoded: false).hasPrefix(store.importedDirectory.path(percentEncoded: false) + "/"))
+        XCTAssertEqual(try Data(contentsOf: outsideFile), Data("private".utf8))
+
+        let escapedStore = DownloadStore(root: try makeTemporaryDirectory())
+        try escapedStore.prepare()
+        try FileManager.default.removeItem(at: escapedStore.importedDirectory)
+        try FileManager.default.createSymbolicLink(at: escapedStore.importedDirectory, withDestinationURL: outsideDirectory)
+        XCTAssertThrowsError(try escapedStore.importDestination(for: "escape.flac"))
+        XCTAssertEqual(try Data(contentsOf: outsideFile), Data("private".utf8))
+    }
+
     func testBeginRejectsSymlinkAndDirectoryWriteTargets() throws {
         let store = DownloadStore(root: try makeTemporaryDirectory())
         try store.prepare()
