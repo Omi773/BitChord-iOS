@@ -65,6 +65,11 @@ final class StreamURLProbeTests: XCTestCase {
         XCTAssertEqual(request?.header("User-Agent"), "UA/1", "the probe tests the request that matters")
     }
 
+    func testAudioMIMETypeMatchingIsCaseInsensitive() async {
+        let (result, _) = await verdict(.audio(bytes: 64 * 1024, type: "Audio/MP4"))
+        XCTAssertEqual(result, .ok)
+    }
+
     func testRefusalCodesAreRefused() async {
         for code in [403, 404, 410] {
             let (result, _) = await verdict(StreamStubResponse(status: code, headers: ["Content-Type": "text/plain"]))
