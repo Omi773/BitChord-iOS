@@ -10,9 +10,9 @@
 		BC000000000000000000000E /* BitChordKit in Frameworks */ = {isa = PBXBuildFile; productRef = BC000000000000000000000C /* BitChordKit */; };
 		BC0000000000000000000010 /* BitChordWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000006 /* BitChordWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		BC0000000000000000000041 /* BitChordShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000040 /* BitChordShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		BC0000000000000000000097 /* BitChord-PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000094 /* BitChord-PrivacyInfo.xcprivacy */; };
-		BC0000000000000000000098 /* BitChordWidget-PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000095 /* BitChordWidget-PrivacyInfo.xcprivacy */; };
-		BC0000000000000000000099 /* BitChordShare-PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000096 /* BitChordShare-PrivacyInfo.xcprivacy */; };
+		BC0000000000000000000097 /* App PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000094 /* App PrivacyInfo.xcprivacy */; };
+		BC0000000000000000000098 /* Widget PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000095 /* Widget PrivacyInfo.xcprivacy */; };
+		BC0000000000000000000099 /* Share PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000096 /* Share PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -73,9 +73,9 @@
 		BC0000000000000000000048 /* BitChordShare-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "BitChordShare-Info.plist"; sourceTree = "<group>"; };
 		BC0000000000000000000049 /* BitChordShare.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BitChordShare.entitlements; sourceTree = "<group>"; };
 		BC0000000000000000000050 /* BitChordUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BitChordUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		BC0000000000000000000094 /* BitChord-PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "BitChord-PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
-		BC0000000000000000000095 /* BitChordWidget-PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "BitChordWidget-PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
-		BC0000000000000000000096 /* BitChordShare-PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "BitChordShare-PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
+		BC0000000000000000000094 /* App PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = App/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		BC0000000000000000000095 /* Widget PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = Widget/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		BC0000000000000000000096 /* Share PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = Share/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -186,9 +186,9 @@
 				BC0000000000000000000033 /* BitChordWidget.entitlements */,
 				BC0000000000000000000048 /* BitChordShare-Info.plist */,
 				BC0000000000000000000049 /* BitChordShare.entitlements */,
-				BC0000000000000000000094 /* BitChord-PrivacyInfo.xcprivacy */,
-				BC0000000000000000000095 /* BitChordWidget-PrivacyInfo.xcprivacy */,
-				BC0000000000000000000096 /* BitChordShare-PrivacyInfo.xcprivacy */,
+				BC0000000000000000000094 /* App PrivacyInfo.xcprivacy */,
+				BC0000000000000000000095 /* Widget PrivacyInfo.xcprivacy */,
+				BC0000000000000000000096 /* Share PrivacyInfo.xcprivacy */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -390,7 +390,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				BC0000000000000000000097 /* BitChord-PrivacyInfo.xcprivacy in Resources */,
+				BC0000000000000000000097 /* App PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -405,7 +405,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				BC0000000000000000000098 /* BitChordWidget-PrivacyInfo.xcprivacy in Resources */,
+				BC0000000000000000000098 /* Widget PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -413,7 +413,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				BC0000000000000000000099 /* BitChordShare-PrivacyInfo.xcprivacy in Resources */,
+				BC0000000000000000000099 /* Share PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
