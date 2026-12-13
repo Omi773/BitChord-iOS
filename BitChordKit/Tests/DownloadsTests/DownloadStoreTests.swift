@@ -118,7 +118,7 @@ final class DownloadNamingTests: XCTestCase {
         try Data("private".utf8).write(to: outside)
         defer { try? FileManager.default.removeItem(at: outside) }
 
-        let escapedPath = "../\\(outside.lastPathComponent)"
+        let escapedPath = "../\(outside.lastPathComponent)"
         XCTAssertFalse(store.exists(relativePath: escapedPath))
         XCTAssertEqual(store.size(relativePath: escapedPath), 0)
         XCTAssertEqual(store.delete(relativePath: escapedPath), 0)
