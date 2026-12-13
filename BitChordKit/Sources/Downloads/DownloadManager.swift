@@ -390,8 +390,10 @@ public final class DownloadManager {
             }
         }
         guard !terminated else { return }
-        if isCurrent(job) { running.removeValue(forKey: id) }
-        lastProgress.removeValue(forKey: id)
+        if isCurrent(job) {
+            running.removeValue(forKey: id)
+            lastProgress.removeValue(forKey: id)
+        }
         persistQueue()
         startWorkers()
         notifyIfIdle()
