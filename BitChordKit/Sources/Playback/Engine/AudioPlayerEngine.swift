@@ -335,12 +335,18 @@ public final class AudioPlayerEngine {
     /// Makes `item` current, at `start` seconds. `playWhenReady` nil keeps the current intent; pass
     /// false to restore a queue on launch without starting it. If `item` is the preloaded next
     /// item, it starts at once from the preloaded copy.
+    static func safeStartPosition(_ value: TimeInterval) -> TimeInterval {
+        guard value.isFinite else { return 0 }
+        return min(max(0, value), Double(Int64.max / 1_000))
+    }
+
     public func load(_ item: PlayableItem, startingAt start: TimeInterval = 0, playWhenReady play: Bool? = nil) {
+        let startPosition = Self.safeStartPosition(start)
         cancelSwap()
         crossfade.onSkipRequested()
         if let play { setPlayWhenReady(play) }
         hasEnded = false
-        if start <= 0, active.current?.item.id == currentItem?.id, let queued = active.queued, queued.item.id == item.id,
+        if startPosition <= 0, active.current?.item.id == currentItem?.id, let queued = active.queued, queued.item.id == item.id,
            let entry = active.advanceToQueued() {
             if playWhenReady {
                 // Opened ahead isn't buffered: a playlist's item can still have nothing to play.
@@ -362,7 +368,7 @@ public final class AudioPlayerEngine {
             entryBecameCurrent(entry)
             return
         }
-        openItem(item, at: start, reason: .requested)
+        openItem(item, at: startPosition, reason: .requested)
     }
 
     public func play() {
