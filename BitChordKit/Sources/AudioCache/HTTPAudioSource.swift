@@ -94,7 +94,7 @@ public final class HTTPAudioSource: AudioRangeDataSource, @unchecked Sendable {
         queryValue("clen", in: url).flatMap { Int64($0) }.flatMap { $0 > 0 ? $0 : nil }
     }
 
-    private static func usableLength(of stream: ResolvedStream) -> Int64? {
+    static func usableLength(of stream: ResolvedStream) -> Int64? {
         if let length = stream.contentLength, length > 0 { return length }
         return declaredLength(of: stream.url)
     }
