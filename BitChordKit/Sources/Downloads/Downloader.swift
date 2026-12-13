@@ -82,6 +82,33 @@ struct Downloader: Sendable {
         total > 0 && written >= 0 && written <= total
     }
 
+    /// A 206 response must describe exactly the bytes this request can append. A server that
+    /// answers with a different offset (or lies about the body length) would silently splice
+    /// unrelated audio into the saved file.
+    static func isValidPartialResponse(
+        contentRange: String?,
+        requestedStart: Int64,
+        requestedLength: Int64,
+        total: Int64,
+        bodyBytes: Int64
+    ) -> Bool {
+        guard requestedStart >= 0, requestedLength > 0, total > 0,
+              requestedStart < total, requestedLength <= total - requestedStart,
+              bodyBytes > 0 else { return false }
+        guard let contentRange else { return false }
+        let fields = contentRange.split(whereSeparator: \\.isWhitespace)
+        guard fields.count == 2, fields[0].lowercased() == "bytes" else { return false }
+        let rangeAndTotal = fields[1].split(separator: "/", omittingEmptySubsequences: false)
+        guard rangeAndTotal.count == 2,
+              let responseTotal = Int64(rangeAndTotal[1]), responseTotal == total else { return false }
+        let bounds = rangeAndTotal[0].split(separator: "-", omittingEmptySubsequences: false)
+        guard bounds.count == 2,
+              let start = Int64(bounds[0]), let end = Int64(bounds[1]),
+              start == requestedStart, end >= start, end < total,
+              end - start < requestedLength else { return false }
+        return bodyBytes == end - start + 1
+    }
+
     static func isValidPackageCheckpoint(written: Int64, nextSegment: Int, segmentCount: Int) -> Bool {
         written >= 0 && segmentCount > 0 && nextSegment >= 0 && nextSegment <= segmentCount
     }
@@ -170,6 +197,15 @@ struct Downloader: Sendable {
                 guard state.written == 0 else { throw DownloadError("The server ignored the requested range — try again") }
                 limit = total
             } else {
+                guard Self.isValidPartialResponse(
+                    contentRange: result.header("Content-Range"),
+                    requestedStart: state.written,
+                    requestedLength: length,
+                    total: total,
+                    bodyBytes: result.byteCount
+                ) else {
+                    throw DownloadError("The server returned an invalid byte range — try again")
+                }
                 limit = length
             }
             let appended = try Self.append(result.fileURL, to: handle, limit: limit)
