@@ -78,6 +78,10 @@ struct Downloader: Sendable {
     /// URLSession can't fetch that scheme ("unsupported URL", -1002). Nil for any other URL.
     var localPlaylist: (@Sendable (URL) -> String?)?
 
+    static func isValidRangeCheckpoint(total: Int64, written: Int64) -> Bool {
+        total > 0 && written >= 0 && written <= total
+    }
+
     static let refusalCodes: Set<Int> = [403, 404, 410]
 
     // MARK: Progressive, ranged (googlevideo)
@@ -94,6 +98,9 @@ struct Downloader: Sendable {
         hooks: TransferHooks
     ) async throws -> Int64 {
         var state = checkpoint
+        guard Self.isValidRangeCheckpoint(total: total, written: state.written) else {
+            throw DownloadError("Invalid ranged-download checkpoint")
+        }
         let handle = try FileHandle(forWritingTo: part)
         defer { try? handle.close() }
         try handle.seek(toOffset: UInt64(state.written))
