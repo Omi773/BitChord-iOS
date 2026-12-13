@@ -31,12 +31,16 @@ public enum PCMEncoding: String, CaseIterable, Sendable {
     /// Bytes needed for one frame across [channelCount] channels.
     public func bytesPerFrame(channelCount: Int) -> Int {
         precondition(channelCount > 0, "channelCount must be positive: \(channelCount)")
+        precondition(channelCount <= Int.max / bytesPerSample,
+                     "PCM bytes per frame overflow Int")
         return bytesPerSample * channelCount
     }
 
     /// Bytes needed for [frames] frames across [channelCount] channels.
     public func totalBytes(frames: Int, channelCount: Int) -> Int {
         precondition(frames >= 0, "frames must be non-negative: \(frames)")
-        return frames * bytesPerFrame(channelCount: channelCount)
+        let frameBytes = bytesPerFrame(channelCount: channelCount)
+        precondition(frames <= Int.max / frameBytes, "PCM byte count overflows Int")
+        return frames * frameBytes
     }
 }
