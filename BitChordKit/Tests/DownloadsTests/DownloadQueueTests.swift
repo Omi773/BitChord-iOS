@@ -53,6 +53,51 @@ final class DownloadTransferTests: XCTestCase {
         XCTAssertFalse(Downloader.isValidRangeCheckpoint(total: -1, written: 0))
     }
 
+    func testPartialRangeResponsesMustMatchRequestedOffsetLengthAndTotal() {
+        XCTAssertTrue(Downloader.isValidPartialResponse(
+            contentRange: "bytes 100-199/1000", requestedStart: 100,
+            requestedLength: 200, total: 1_000, bodyBytes: 100
+        ))
+        // A server may stop a range short; the next request resumes at its reported end.
+        XCTAssertTrue(Downloader.isValidPartialResponse(
+            contentRange: "bytes 100-149/1000", requestedStart: 100,
+            requestedLength: 200, total: 1_000, bodyBytes: 50
+        ))
+
+        XCTAssertFalse(Downloader.isValidPartialResponse(
+            contentRange: "bytes 0-99/1000", requestedStart: 100,
+            requestedLength: 100, total: 1_000, bodyBytes: 100
+        ))
+        XCTAssertFalse(Downloader.isValidPartialResponse(
+            contentRange: "bytes 100-199/999", requestedStart: 100,
+            requestedLength: 100, total: 1_000, bodyBytes: 100
+        ))
+        XCTAssertFalse(Downloader.isValidPartialResponse(
+            contentRange: "bytes 100-200/1000", requestedStart: 100,
+            requestedLength: 100, total: 1_000, bodyBytes: 101
+        ))
+        XCTAssertFalse(Downloader.isValidPartialResponse(
+            contentRange: "bytes 100-199/1000", requestedStart: 100,
+            requestedLength: 100, total: 1_000, bodyBytes: 99
+        ))
+        XCTAssertFalse(Downloader.isValidPartialResponse(
+            contentRange: "bytes 100-199/*", requestedStart: 100,
+            requestedLength: 100, total: 1_000, bodyBytes: 100
+        ))
+        XCTAssertFalse(Downloader.isValidPartialResponse(
+            contentRange: "items 100-199/1000", requestedStart: 100,
+            requestedLength: 100, total: 1_000, bodyBytes: 100
+        ))
+        XCTAssertFalse(Downloader.isValidPartialResponse(
+            contentRange: nil, requestedStart: 100,
+            requestedLength: 100, total: 1_000, bodyBytes: 100
+        ))
+        XCTAssertFalse(Downloader.isValidPartialResponse(
+            contentRange: "bytes 100-199/1000", requestedStart: Int64.max,
+            requestedLength: 100, total: Int64.max, bodyBytes: 100
+        ))
+    }
+
     func testConfigurationBoundsRetryAndLyricsTimeouts() {
         let configuration = DownloadManager.Configuration(
             retryDelays: [-1, .nan, .infinity, 90],
