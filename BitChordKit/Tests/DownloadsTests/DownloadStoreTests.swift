@@ -97,6 +97,15 @@ final class DownloadNamingTests: XCTestCase {
         XCTAssertLessThanOrEqual(imported.lastPathComponent.utf8.count, 255)
     }
 
+    func testImportedNamesCannotUseTheirExtensionToEscapeTheImportsFolder() throws {
+        let store = DownloadStore(root: try makeTemporaryDirectory())
+        let destination = try store.importDestination(for: "song.m4a/../../escape.bad/ext")
+        XCTAssertEqual(destination.deletingLastPathComponent().standardizedFileURL,
+                       store.importedDirectory.standardizedFileURL)
+        XCTAssertFalse(destination.lastPathComponent.contains("/"))
+        XCTAssertFalse(destination.lastPathComponent.contains("\\\\"))
+    }
+
     func testACharacterLargerThanTheFilenameBudgetUsesTheFallbackName() {
         let oversizedGrapheme = "a" + String(repeating: "\u{0301}", count: 300)
         let name = DownloadStore.fileName(for: song("fallback", title: oversizedGrapheme, artist: ""), extension: "flac")
