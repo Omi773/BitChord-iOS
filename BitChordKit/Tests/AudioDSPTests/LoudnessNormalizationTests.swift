@@ -85,7 +85,7 @@ final class LoudnessNormalizationTests: XCTestCase {
             normalizer.configure(sampleRate: sampleRate, channelCount: 2)
             normalizer.process(block.channels)
             XCTAssertEqual(Array(UnsafeBufferPointer(start: block.samples, count: 8)),
-                           [Float](repeating: 0.5, count: 8), "sample rate: \\(sampleRate)")
+                           [Float](repeating: 0.5, count: 8), "sample rate: \(sampleRate)")
         }
     }
 
