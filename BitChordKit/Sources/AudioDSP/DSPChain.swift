@@ -102,8 +102,13 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
     // ---- Audio -------------------------------------------------------------
 
     public func configure(sampleRate: Double, channelCount: Int) {
+        guard sampleRate.isFinite, sampleRate >= 1, sampleRate <= 768_000,
+              channelCount > 0, channelCount <= Int.max / (EqualizerLayout.slotCount * 2) else {
+            reset()
+            return
+        }
         format.pointee = Format(sampleRate: sampleRate, channelCount: channelCount, nextSourceFrame: -1)
-        formatWord.store(FloatPair.pack(Float(sampleRate), Float(max(channelCount, 0))))
+        formatWord.store(FloatPair.pack(Float(sampleRate), Float(channelCount)))
         spatial.configure(sampleRate: sampleRate, channelCount: channelCount)
         equalizer.configure(sampleRate: sampleRate, channelCount: channelCount)
         transition.configure(sampleRate: sampleRate, channelCount: channelCount)
