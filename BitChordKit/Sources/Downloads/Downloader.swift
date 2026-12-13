@@ -117,7 +117,8 @@ struct Downloader: Sendable {
     }
 
     static func isValidPackageCheckpoint(written: Int64, nextSegment: Int, segmentCount: Int) -> Bool {
-        written >= 0 && segmentCount > 0 && nextSegment >= 0 && nextSegment <= segmentCount
+        written >= 0 && segmentCount > 0 && segmentCount <= OfflinePackageLimits.maxSegments &&
+            nextSegment >= 0 && nextSegment <= segmentCount
     }
 
     static func isCompleteBody(expectedLength: Int64?, actualLength: Int64) -> Bool {
