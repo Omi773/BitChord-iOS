@@ -36,6 +36,14 @@ final class GaplessAdvanceTests: EngineTestCase {
         XCTAssertEqual(h.processors[deckID == .a ? .b : .a]?.frames, 0)
     }
 
+    func testLoadingWithANonFiniteStartBeginsAtZero() async throws {
+        let item = try tone(5, name: "invalid-load-start")
+        let h = harness(queue: [item])
+        h.engine.load(item, startingAt: .nan, playWhenReady: true)
+        await waitUntil("playing from the beginning") { h.engine.isPlaying && h.engine.position == 0 }
+        XCTAssertEqual(h.engine.currentItem?.id, item.id)
+    }
+
     func testRequestedStartPositionsAreFiniteNonnegativeAndRepresentable() {
         XCTAssertEqual(AudioPlayerEngine.safeStartPosition(.nan), 0)
         XCTAssertEqual(AudioPlayerEngine.safeStartPosition(.infinity), 0)
