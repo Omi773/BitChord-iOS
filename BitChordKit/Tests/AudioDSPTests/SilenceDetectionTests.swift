@@ -27,7 +27,7 @@ final class SilenceDetectionTests: XCTestCase {
 
         let detector = SilenceDetector()
         detector.isEnabled = true
-        detector.configure(sampleRate: sampleRate, channelCount: 0)
+        detector.configure(sampleRate: 48_000, channelCount: 0)
         XCTAssertEqual(detector.phase, .sound)
     }
 
