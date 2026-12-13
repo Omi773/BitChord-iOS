@@ -95,8 +95,8 @@ final class QueueShuffleTests: XCTestCase {
         let malformed: QueueShuffle.Shuffler = { _ in [0, 0] }
         let result = QueueShuffle.startingOrder(songs, startIndex: 0, shuffler: malformed)
 
-        XCTAssertEqual(result.queue.map(\\.videoId), ["selected", "c1", "c2", "c3"])
-        XCTAssertEqual(Set(result.queue.map(\\.queueEntryId)), Set(songs.map(\\.queueEntryId)))
+        XCTAssertEqual(result.queue.map(\.videoId), ["selected", "c1", "c2", "c3"])
+        XCTAssertEqual(Set(result.queue.map(\.queueEntryId)), Set(songs.map(\.queueEntryId)))
     }
 
     func testTheShuffledOrderKeepsSectionsAndNeverReturnsAnUnchangedSection() {
