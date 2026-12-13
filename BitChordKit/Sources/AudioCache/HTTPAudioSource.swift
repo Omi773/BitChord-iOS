@@ -94,6 +94,11 @@ public final class HTTPAudioSource: AudioRangeDataSource, @unchecked Sendable {
         queryValue("clen", in: url).flatMap { Int64($0) }.flatMap { $0 > 0 ? $0 : nil }
     }
 
+    private static func usableLength(of stream: ResolvedStream) -> Int64? {
+        if let length = stream.contentLength, length > 0 { return length }
+        return declaredLength(of: stream.url)
+    }
+
     fileprivate let session: URLSession
     private let chunkBytes: Int64
     private let resolver: Resolver?
@@ -123,7 +128,7 @@ public final class HTTPAudioSource: AudioRangeDataSource, @unchecked Sendable {
         self.resolver = refresh
         self.onRefused = onRefused
         self.current = stream
-        self.knownLength = stream.contentLength ?? Self.declaredLength(of: stream.url)
+        self.knownLength = Self.usableLength(of: stream)
     }
 
     /// A stream resolved on first use (and again when refused or expired).
@@ -143,7 +148,7 @@ public final class HTTPAudioSource: AudioRangeDataSource, @unchecked Sendable {
     public var resolvedStream: ResolvedStream? { lock.withLock { current } }
 
     public func expectContentLength(_ length: Int64?) {
-        lock.withLock { expectedLength = length }
+        lock.withLock { expectedLength = length.flatMap { $0 > 0 ? $0 : nil } }
     }
 
     /// What the stream in hand says, never a response's total: a source still to resolve states nothing.
@@ -497,7 +502,7 @@ public final class HTTPAudioSource: AudioRangeDataSource, @unchecked Sendable {
     private func finishResolve(_ task: Task<ResolvedStream, Error>) async throws -> ResolvedStream {
         do {
             let stream = try await task.value
-            let length = stream.contentLength ?? Self.declaredLength(of: stream.url)
+            let length = Self.usableLength(of: stream)
             let (known, expected): (Int64?, Int64?) = lock.withLock {
                 if resolving == task { resolving = nil }
                 current = stream
