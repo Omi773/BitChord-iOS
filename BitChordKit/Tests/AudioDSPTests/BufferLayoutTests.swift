@@ -138,6 +138,8 @@ final class BufferLayoutTests: XCTestCase {
         XCTAssertNil(chain.configuredFormat)
         chain.configure(sampleRate: .nan, channelCount: 2)
         XCTAssertNil(chain.configuredFormat)
+        chain.configure(sampleRate: 48_000, channelCount: DSPLimits.maximumChannelCount + 1)
+        XCTAssertNil(chain.configuredFormat)
         chain.configure(sampleRate: 48_000, channelCount: 2)
         XCTAssertEqual(chain.configuredFormat?.sampleRate, 48_000)
         XCTAssertEqual(chain.configuredFormat?.channelCount, 2)
