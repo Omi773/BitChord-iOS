@@ -1,5 +1,11 @@
 import CoreAudio
 
+/// Formats with more channels than a music playback pipeline can reasonably process
+/// are rejected before a processor can allocate per-channel state for them.
+enum DSPLimits {
+    static let maximumChannelCount = 64
+}
+
 /// A view over Float32 PCM that the processors edit in place, whichever way the
 /// channels are laid out.
 ///
@@ -19,7 +25,8 @@ public struct DSPChannels {
 
     /// Interleaved samples: frame `f`, channel `c` is `samples[f * channelCount + c]`.
     public init(interleaved samples: UnsafeMutablePointer<Float>, channelCount: Int, frameCount: Int) {
-        precondition(channelCount > 0, "channelCount must be positive: \(channelCount)")
+        precondition(channelCount > 0 && channelCount <= DSPLimits.maximumChannelCount,
+                     "channelCount must be between 1 and \\(DSPLimits.maximumChannelCount)")
         precondition(frameCount >= 0, "frameCount must not be negative: \(frameCount)")
         precondition(frameCount <= Int.max / channelCount,
                      "interleaved sample count overflows Int")
@@ -46,7 +53,7 @@ public struct DSPChannels {
         if buffers.count == 1 {
             let only = buffers[0]
             let channels = Int(only.mNumberChannels)
-            guard channels > 0, let data = only.mData,
+            guard channels > 0, channels <= DSPLimits.maximumChannelCount, let data = only.mData,
                   frameCount <= Int.max / channels / bytesPerSample,
                   Int(only.mDataByteSize) >= frameCount * channels * bytesPerSample else { return nil }
             self.channelCount = channels
@@ -55,7 +62,7 @@ public struct DSPChannels {
             self.bufferList = nil
             return
         }
-        guard buffers.count > 1 else { return nil }
+        guard buffers.count > 1, buffers.count <= DSPLimits.maximumChannelCount else { return nil }
         var index = 0
         while index < buffers.count {
             let buffer = buffers[index]
