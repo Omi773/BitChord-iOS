@@ -92,13 +92,23 @@ enum OfflineDash {
         guard mediaTemplate.contains("$Number$") else {
             throw OfflinePackageError("Unsupported DASH media template")
         }
-        let timescale = attr("timescale").flatMap(Double.init) ?? 1
-        guard timescale.isFinite, timescale > 0 else {
-            throw OfflinePackageError("DASH manifest has an invalid timescale")
+        let timescale: Double
+        if let raw = attr("timescale") {
+            guard let parsed = Double(raw), parsed.isFinite, parsed > 0 else {
+                throw OfflinePackageError("DASH manifest has an invalid timescale")
+            }
+            timescale = parsed
+        } else {
+            timescale = 1
         }
-        let startNumber = attr("startNumber").flatMap { Int($0) } ?? 1
-        guard startNumber >= 0 else {
-            throw OfflinePackageError("DASH manifest has an invalid start number")
+        let startNumber: Int
+        if let raw = attr("startNumber") {
+            guard let parsed = Int(raw), parsed >= 0 else {
+                throw OfflinePackageError("DASH manifest has an invalid start number")
+            }
+            startNumber = parsed
+        } else {
+            startNumber = 1
         }
 
         // A SegmentTimeline states each segment's real length, including the short final one.
@@ -112,7 +122,15 @@ enum OfflineDash {
                     throw OfflinePackageError("DASH manifest has an invalid segment duration")
                 }
                 // `r` is how many times the entry *repeats*, so r="56" is 57 segments.
-                let repeats = of("r").flatMap { Int($0) } ?? 0
+                let repeats: Int
+                if let raw = of("r") {
+                    guard let parsed = Int(raw) else {
+                        throw OfflinePackageError("DASH manifest has an invalid repeat count")
+                    }
+                    repeats = parsed
+                } else {
+                    repeats = 0
+                }
                 let (entryCount, overflow) = repeats.addingReportingOverflow(1)
                 guard repeats >= 0, !overflow,
                       entryCount <= OfflinePackageLimits.maxSegments - ticks.count else {
