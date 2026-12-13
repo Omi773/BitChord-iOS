@@ -34,6 +34,13 @@ final class HTTPRangeChunkingTests: XCTestCase {
         XCTAssertNil(HTTPAudioSource.declaredLength(of: URL(string: "https://example.com/a.m4a")!))
     }
 
+    func testNonPositiveClenIsNotTreatedAsADeclaredLength() {
+        for value in ["0", "-1", "-9223372036854775808"] {
+            let url = URL(string: "https://example.com/a.m4a?clen=\\(value)")!
+            XCTAssertNil(HTTPAudioSource.declaredLength(of: url), value)
+        }
+    }
+
     // The captured live exchange.
 
     func testCapturedGooglevideoExchangeParses() throws {
