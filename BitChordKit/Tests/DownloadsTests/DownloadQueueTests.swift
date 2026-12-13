@@ -181,6 +181,33 @@ final class DownloadTransferTests: XCTestCase {
     }
 
     /// A running download called off stops, leaves no part file and no row behind.
+    func testCancelAllDoesNotStartQueuedJobsWhileCancelling() async throws {
+        let body = pattern(2_000)
+        let harness = DownloadHarness(root: try makeTemporaryDirectory(), chunkBytes: 1_000, workers: 1)
+        harness.serveYouTube(body)
+        let gate = Gate()
+        harness.stub.register(host: youTubeHost) { request in
+            gate.wait()
+            return try rangeResponder(body)(request)
+        }
+        harness.manager.enqueue(song("first"))
+        harness.manager.enqueue(song("second"))
+        await waitUntil("the first track's transfer") { !ranges(harness.stub).isEmpty }
+        XCTAssertEqual(harness.manager.active["second"], .queued)
+
+        harness.manager.cancelAll()
+        gate.open()
+        await harness.manager.waitUntilIdle()
+        await waitUntil("cancelled part files to be removed") { harness.partFiles.isEmpty }
+
+        XCTAssertEqual(harness.resolver.songs.map(\.videoId), ["first"])
+        XCTAssertTrue(ranges(harness.stub).allSatisfy { $0 == "bytes=0-999" })
+        XCTAssertNil(harness.manager.active["first"])
+        XCTAssertNil(harness.manager.active["second"])
+        XCTAssertNil(harness.library.savedFileURL(for: "first"))
+        XCTAssertNil(harness.library.savedFileURL(for: "second"))
+    }
+
     func testCancellingARunningDownloadDeletesItsPartFileAndItsRow() async throws {
         let body = pattern(3_000)
         let harness = DownloadHarness(root: try makeTemporaryDirectory(), chunkBytes: 1_000)
