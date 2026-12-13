@@ -31,6 +31,11 @@ public final class SpatialAudioProcessor: FloatAudioProcessor, @unchecked Sendab
     /// Cross-feed delay.
     public static let delayMilliseconds = 15
 
+    /// Sample rates above this are outside the PCM formats supported by the app.
+    /// Besides avoiding absurd delay-line allocations, this keeps conversion to
+    /// an integer frame count well-defined for malformed format descriptions.
+    static let maximumSampleRate = 768_000.0
+
     private struct RenderState {
         var sampleRate: Double = 0
         var channelCount = 0
@@ -71,7 +76,8 @@ public final class SpatialAudioProcessor: FloatAudioProcessor, @unchecked Sendab
         let rs = render
         rs.pointee.sampleRate = sampleRate
         rs.pointee.channelCount = channelCount
-        guard channelCount == 2, sampleRate > 0 else {
+        guard channelCount == 2, sampleRate.isFinite,
+              sampleRate > 0, sampleRate <= Self.maximumSampleRate else {
             releaseDelay()
             rs.pointee.delayIndex = 0
             rs.pointee.lowpassLeft = 0
@@ -81,7 +87,7 @@ public final class SpatialAudioProcessor: FloatAudioProcessor, @unchecked Sendab
         }
         appliesFlag.store(1)
         // Android rounds `sampleRate * 15 / 1000f` with Math.round: 44.1 kHz gives 662.
-        let delaySamples = max(Int(JavaRounding.round(Float(Int(sampleRate) * Self.delayMilliseconds) / 1000)), 1)
+        let delaySamples = max(Int((sampleRate * Double(Self.delayMilliseconds) / 1_000).rounded()), 1)
         if rs.pointee.delaySize != delaySamples {
             releaseDelay()
             rs.pointee.delayLeft = .allocate(capacity: delaySamples)
