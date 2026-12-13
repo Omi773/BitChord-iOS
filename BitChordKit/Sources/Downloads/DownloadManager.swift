@@ -312,7 +312,19 @@ public final class DownloadManager {
     /// Cancel everything queued or running.
     public func cancelAll() {
         let ids = active.filter { $0.value.isInFlight }.map(\.key)
-        ids.forEach(cancel)
+        // Cancel as one queue operation. Calling cancel(_:) repeatedly starts workers
+        // between removals, so a queued job can begin just before its own turn is cancelled.
+        pending.removeAll()
+        let jobs = running.values
+        running.removeAll()
+        for entry in jobs { entry.task.cancel() }
+        for id in ids {
+            active.removeValue(forKey: id)
+            lastProgress.removeValue(forKey: id)
+            session.forget(id)
+        }
+        persistQueue()
+        notifyIfIdle()
     }
 
     /// Ask again for a failed track, as it was asked the first time.
