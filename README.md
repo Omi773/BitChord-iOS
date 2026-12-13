@@ -1,3 +1,5 @@
+![BitChord app icon](.github/assets/icon.png)
+
 # BitChord for iOS
 
 BitChord is an iOS music player for iPhone and iPad. It lets you browse and play music, manage your library, download tracks for offline listening, view lyrics, and customize playback.
