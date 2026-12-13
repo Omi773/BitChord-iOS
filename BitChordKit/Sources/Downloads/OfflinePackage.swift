@@ -216,12 +216,35 @@ enum OfflineHls {
         case segments([URL])
     }
 
+    private static func hasUnsupportedEncryption(_ playlist: String) -> Bool {
+        for line in playlist.components(separatedBy: .newlines) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            let upper = trimmed.uppercased()
+            let prefix: String
+            if upper.hasPrefix("#EXT-X-KEY:") {
+                prefix = "#EXT-X-KEY:"
+            } else if upper.hasPrefix("#EXT-X-SESSION-KEY:") {
+                prefix = "#EXT-X-SESSION-KEY:"
+            } else {
+                continue
+            }
+            let attributes = trimmed.dropFirst(prefix.count)
+            let method = attributes.split(separator: ",", omittingEmptySubsequences: false)
+                .first { $0.trimmingCharacters(in: .whitespaces).uppercased().hasPrefix("METHOD=") }
+            guard let method else { return true }
+            let value = method.trimmingCharacters(in: .whitespaces).dropFirst("METHOD=".count)
+                .trimmingCharacters(in: .whitespaces).uppercased()
+            if value != "NONE" { return true }
+        }
+        return false
+    }
+
     static func parse(_ playlist: String, base: URL) throws -> Parsed {
         guard playlist.utf8.count <= OfflinePackageLimits.maxManifestBytes else {
             throw OfflinePackageError("HLS playlist is too large")
         }
         guard playlist.hasPrefix("#EXTM3U") else { throw OfflinePackageError("Invalid HLS playlist") }
-        if playlist.contains("#EXT-X-KEY:") && !playlist.contains("METHOD=NONE") {
+        if Self.hasUnsupportedEncryption(playlist) {
             throw OfflinePackageError("Encrypted HLS cannot be saved")
         }
         let lines = playlist.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
