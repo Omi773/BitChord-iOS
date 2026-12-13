@@ -24,6 +24,26 @@ final class OfflineDashManifestTests: XCTestCase {
 
     /// `r` counts *repeats*, not segments, so `r="56"` is 57 of them. Read as a count it silently
     /// truncates every download by one segment — four seconds of the end of the song.
+    func testMalformedAndOverflowingDASHTimelinesAreRejected() {
+        func manifest(timescale: String = "1", startNumber: String = "1", entries: String) -> String {
+            """
+            <MPD><Period><AdaptationSet contentType="audio"><Representation id="AAC">
+            <SegmentTemplate timescale="\(timescale)" startNumber="\(startNumber)"
+              initialization="init.mp4" media="seg-$Number$.m4s">
+              <SegmentTimeline>\(entries)</SegmentTimeline>
+            </SegmentTemplate></Representation></AdaptationSet></Period></MPD>
+            """
+        }
+
+        XCTAssertThrowsError(try OfflineDash.parse(manifest(entries: #"<S d="1" r="9223372036854775807"/>"#)))
+        XCTAssertThrowsError(try OfflineDash.parse(manifest(
+            startNumber: String(Int.max), entries: #"<S d="1"/><S d="1"/>"#
+        )))
+        XCTAssertThrowsError(try OfflineDash.parse(manifest(entries: #"<S d="-1"/>"#)))
+        XCTAssertThrowsError(try OfflineDash.parse(manifest(timescale: "NaN", entries: #"<S d="1"/>"#)))
+        XCTAssertThrowsError(try OfflineDash.parse(manifest(entries: #"<S d="1" r="50000"/>"#)))
+    }
+
     func testTheTimelineExpandsToOneEntryPerSegment() throws {
         let plan = try OfflineDash.parse(starboy())
         XCTAssertEqual(plan.media.count, 58)
