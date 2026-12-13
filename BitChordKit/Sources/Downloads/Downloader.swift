@@ -82,6 +82,11 @@ struct Downloader: Sendable {
         total > 0 && written >= 0 && written <= total
     }
 
+    /// A 200 response to a range request is accepted only as the complete file from byte zero.
+    static func isValidWholeResponse(total: Int64, written: Int64, bodyBytes: Int64) -> Bool {
+        total > 0 && written == 0 && bodyBytes == total
+    }
+
     /// A 206 response must describe exactly the bytes this request can append. A server that
     /// answers with a different offset (or lies about the body length) would silently splice
     /// unrelated audio into the saved file.
@@ -194,7 +199,9 @@ struct Downloader: Sendable {
             // simply the file; anywhere else it would splice the opening into the middle.
             let limit: Int64
             if result.statusCode == 200 {
-                guard state.written == 0 else { throw DownloadError("The server ignored the requested range — try again") }
+                guard Self.isValidWholeResponse(total: total, written: state.written, bodyBytes: result.byteCount) else {
+                    throw DownloadError("The server ignored the requested range or returned an unexpected file length — try again")
+                }
                 limit = total
             } else {
                 guard Self.isValidPartialResponse(
