@@ -104,7 +104,12 @@ struct RecoveryLedger {
 
     /// A different item, or the same one for any reason but our own retry, is a clean slate.
     mutating func itemBecameCurrent(_ id: String?) {
-        if id == nil || id != retryingItemID { attempts.removeAll() }
+        if id == nil || id != retryingItemID {
+            attempts.removeAll()
+            // Audible history belongs to one playback attempt, not to an item forever.
+            // Preserve it only when the engine is reopening this same item for recovery.
+            audibleItemID = nil
+        }
         retryingItemID = nil
     }
 
