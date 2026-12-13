@@ -61,8 +61,18 @@ public struct DownloadStore: Sendable {
         let fileManager = FileManager.default
         for (name, excluded) in [(Self.tracksFolder, true), (Self.importedFolder, false),
                                  (Self.artworkFolder, true), (Self.stagingFolder, true)] {
-            var url = directory(name)
-            try fileManager.createDirectory(at: url, withIntermediateDirectories: true)
+            let url = directory(name)
+            // These folders are used for direct writes as well as validated relative-path reads.
+            // Never let a pre-existing symlink redirect a write or backup attribute outside root.
+            guard !isSymbolicLink(url) else { throw CocoaError(.fileWriteFileExists) }
+            if fileManager.fileExists(atPath: url.path(percentEncoded: false)) {
+                guard isDirectory(url) else { throw CocoaError(.fileWriteFileExists) }
+            } else {
+                try fileManager.createDirectory(at: url, withIntermediateDirectories: false)
+            }
+            guard !isSymbolicLink(url), isDirectory(url) else {
+                throw CocoaError(.fileWriteFileExists)
+            }
             var values = URLResourceValues()
             values.isExcludedFromBackup = excluded
             try? url.setResourceValues(values)
