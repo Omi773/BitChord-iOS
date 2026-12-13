@@ -42,7 +42,7 @@ struct StreamURLProbe: Sendable {
     /// The byte range the probe asks for: past the auth boundary when the file is long enough,
     /// and as wide as one real range request for this client.
     static func probeRange(for url: URL) -> ClosedRange<Int64> {
-        let length = url.streamQueryValue("clen").flatMap { Int64($0) }
+        let length = url.streamQueryValue("clen").flatMap { Int64($0) }.flatMap { $0 > 0 ? $0 : nil }
         let start: Int64 = (length.map { $0 > authBoundaryBytes + readBytes } ?? false) ? authBoundaryBytes : 0
         let chunk = StreamPlayerClient.rangeBytes(for: url)
         let (sum, overflow) = start.addingReportingOverflow(chunk)
