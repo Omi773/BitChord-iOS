@@ -203,6 +203,11 @@ public struct DownloadStore: Sendable {
         return values.isRegularFile == true
     }
 
+    private func isDirectory(_ url: URL) -> Bool {
+        guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey]) else { return false }
+        return values.isDirectory == true
+    }
+
     private func isSymbolicLink(_ url: URL) -> Bool {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false)) else {
             return false
@@ -346,6 +351,10 @@ public struct DownloadStore: Sendable {
     /// taken, since two different albums both have a `01 Intro.flac`.
     func importDestination(for originalName: String) throws -> URL {
         try prepare()
+        guard let directory = safeURL(forRelativePath: "Imported"),
+              !isSymbolicLink(directory), isDirectory(directory) else {
+            throw DownloadError("Invalid imports folder")
+        }
         let cleaned = Self.sanitise((originalName as NSString).deletingPathExtension)
         let rawExtension = (originalName as NSString).pathExtension.lowercased()
         let ext = String(rawExtension.filter { character in
@@ -363,11 +372,15 @@ public struct DownloadStore: Sendable {
             let shortened = Self.truncatedStem(cleaned, maxBytes: availableBytes)
             let stem = cleaned.isEmpty || shortened.isEmpty ? "Track" : shortened
             let name = stem + collisionSuffix + extensionSuffix
-            let candidate = importedDirectory.appending(path: name, directoryHint: .notDirectory)
-            guard FileManager.default.fileExists(atPath: candidate.path(percentEncoded: false)) else {
-                return candidate
+            let candidate = directory.appending(path: name, directoryHint: .notDirectory)
+            if isSymbolicLink(candidate) || FileManager.default.fileExists(atPath: candidate.path(percentEncoded: false)) {
+                counter += 1
+                continue
             }
-            counter += 1
+            guard safeURL(forRelativePath: "Imported/\(name)") != nil else {
+                throw DownloadError("Invalid import destination")
+            }
+            return candidate
         }
     }
 }
