@@ -109,6 +109,22 @@ final class CacheEvictionTests: XCTestCase {
         XCTAssertEqual(evictor.currentSize, 20 * mb)
     }
 
+    func testPlannedStopRoundsNearInt64LimitWithoutOverflow() {
+        XCTAssertEqual(
+            AudioCacheStore.plannedStop(start: 0, target: Int64.max, length: Int64.max),
+            Int64.max
+        )
+        XCTAssertEqual(
+            AudioCacheStore.plannedStop(start: Int64.max - 10, target: Int64.max, length: Int64.max),
+            Int64.max
+        )
+    }
+
+    func testPlannedStopRoundsWithinRemainingFileLength() {
+        XCTAssertEqual(AudioCacheStore.plannedStop(start: 100, target: 101, length: 2_000_000), 1_048_676)
+        XCTAssertEqual(AudioCacheStore.plannedStop(start: 1_500_000, target: 1_500_001, length: 1_600_000), 1_600_000)
+    }
+
     func testStartingAFileMakesRoomFirst() {
         var evictor = AudioCacheEvictor(maxBytes: 10 * mb, headBytes: 0, headBudgetBytes: 0)
         _ = evictor.spanAdded(span("a", mb, 4 * mb, at: 1))
