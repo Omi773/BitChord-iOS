@@ -983,7 +983,11 @@ actor AudioCacheStore {
                 continue
             }
             let spans = record.spans
-                .filter { $0.length > 0 && $0.start >= 0 && $0.start + $0.length <= size }
+                .filter {
+                    // Index files can be left by an older build or damaged on disk. Check the
+                    // subtraction before adding: a corrupt start + length must never overflow.
+                    $0.length > 0 && $0.start >= 0 && $0.start <= size && $0.length <= size - $0.start
+                }
                 .sorted { $0.start < $1.start }
                 .reduce(into: [AudioCacheSpan]()) { kept, span in
                     if let last = kept.last, span.start < last.end { return }
