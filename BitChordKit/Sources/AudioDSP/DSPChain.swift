@@ -133,14 +133,21 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
         guard channels.frameCount > 0 else { return }
         let expected = format.pointee.nextSourceFrame
         if let position = sourceFramePosition {
-            if expected >= 0 && abs(position - expected) > Self.continuityToleranceFrames {
-                spatial.flush()
-                equalizer.flush()
-                transition.flush()
+            if expected >= 0 {
+                let distance = position.subtractingReportingOverflow(expected)
+                if distance.overflow ||
+                    distance.partialValue < -Self.continuityToleranceFrames ||
+                    distance.partialValue > Self.continuityToleranceFrames {
+                    spatial.flush()
+                    equalizer.flush()
+                    transition.flush()
+                }
             }
-            format.pointee.nextSourceFrame = position + Int64(channels.frameCount)
+            let next = position.addingReportingOverflow(Int64(channels.frameCount))
+            format.pointee.nextSourceFrame = next.overflow ? -1 : next.partialValue
         } else if expected >= 0 {
-            format.pointee.nextSourceFrame = expected + Int64(channels.frameCount)
+            let next = expected.addingReportingOverflow(Int64(channels.frameCount))
+            format.pointee.nextSourceFrame = next.overflow ? -1 : next.partialValue
         }
         spatial.process(channels)
         equalizer.process(channels)
