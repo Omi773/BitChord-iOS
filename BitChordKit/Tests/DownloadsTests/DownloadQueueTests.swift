@@ -35,6 +35,20 @@ private func fraction(_ manager: DownloadManager, _ id: String) -> Double? {
 /// Progress, cancel, retry: what a download does between the tap and the file.
 @MainActor
 final class DownloadTransferTests: XCTestCase {
+    func testConfigurationBoundsRetryAndLyricsTimeouts() {
+        let configuration = DownloadManager.Configuration(
+            retryDelays: [-1, .nan, .infinity, 90],
+            lyricsTimeout: .infinity
+        )
+        XCTAssertEqual(configuration.retryDelays, [0, 1, 1, 60])
+        XCTAssertEqual(configuration.lyricsTimeout, 30)
+
+        let negative = DownloadManager.Configuration(lyricsTimeout: -5)
+        XCTAssertEqual(negative.lyricsTimeout, 0)
+        let large = DownloadManager.Configuration(lyricsTimeout: 500)
+        XCTAssertEqual(large.lyricsTimeout, 120)
+    }
+
     /// Bounded ranges, each carrying the client's own headers, progress in step with the bytes, and
     /// the file byte-for-byte what the server holds.
     func testARangedDownloadReportsProgressAndSavesEveryByte() async throws {
