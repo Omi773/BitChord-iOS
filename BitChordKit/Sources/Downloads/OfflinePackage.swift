@@ -275,7 +275,7 @@ enum OfflineHls {
         references.insert(map, at: 0)
         var seen = Set<String>()
         let unique = references.filter { seen.insert($0).inserted }
-        guard unique.count > 1 else { throw OfflinePackageError("HLS playlist has no fragments") }
+        guard !unique.isEmpty else { throw OfflinePackageError("HLS playlist has no fragments") }
         guard unique.count <= OfflinePackageLimits.maxSegments else {
             throw OfflinePackageError("HLS playlist has too many fragments")
         }
