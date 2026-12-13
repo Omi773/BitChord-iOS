@@ -573,13 +573,27 @@ public final class HTTPAudioSource: AudioRangeDataSource, @unchecked Sendable {
     /// `bytes 0-1023/5000` → (0, 1023, 5000); total is nil for `*`.
     public static func parseContentRange(_ header: String) -> (start: Int64, end: Int64, total: Int64?)? {
         let trimmed = header.trimmingCharacters(in: .whitespaces)
-        guard trimmed.lowercased().hasPrefix("bytes") else { return nil }
-        let spec = trimmed.dropFirst(5).trimmingCharacters(in: .whitespaces)
-        let parts = spec.split(separator: "/", maxSplits: 1)
+        let fields = trimmed.split(whereSeparator: { $0 == " " || $0 == "\\t" })
+        guard fields.count == 2, fields[0].lowercased() == "bytes" else { return nil }
+
+        let parts = fields[1].split(separator: "/", omittingEmptySubsequences: false)
         guard parts.count == 2 else { return nil }
-        let bounds = parts[0].split(separator: "-", maxSplits: 1)
-        guard bounds.count == 2, let start = Int64(bounds[0]), let end = Int64(bounds[1]), end >= start else { return nil }
-        return (start, end, parts[1] == "*" ? nil : Int64(parts[1]))
+        let bounds = parts[0].split(separator: "-", omittingEmptySubsequences: false)
+        guard bounds.count == 2,
+              !bounds[0].isEmpty, !bounds[1].isEmpty,
+              bounds[0].allSatisfy(\.isNumber), bounds[1].allSatisfy(\.isNumber),
+              let start = Int64(bounds[0]), let end = Int64(bounds[1]),
+              start >= 0, end >= start else { return nil }
+
+        let total: Int64?
+        if parts[1] == "*" {
+            total = nil
+        } else {
+            guard !parts[1].isEmpty, parts[1].allSatisfy(\.isNumber),
+                  let parsedTotal = Int64(parts[1]), parsedTotal > end else { return nil }
+            total = parsedTotal
+        }
+        return (start, end, total)
     }
 
     static func queryValue(_ name: String, in url: URL) -> String? {
