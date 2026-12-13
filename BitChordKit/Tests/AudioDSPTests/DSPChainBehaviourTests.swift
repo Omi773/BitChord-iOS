@@ -24,6 +24,36 @@ final class DSPChainBehaviourTests: XCTestCase {
         XCTAssertTrue(DSPTestSignals.contents(of: block).allSatisfy(\\.isFinite))
     }
 
+    func testEqualizerAndTransitionRejectInvalidRenderFormats() {
+        let formats: [(Double, Int)] = [
+            (sampleRate, Int.max),
+            (.nan, 2),
+            (.infinity, 2),
+            (768_001, 2),
+            (sampleRate, 0)
+        ]
+
+        for (rate, channels) in formats {
+            let equalizer = EqualizerProcessor()
+            equalizer.setTuning(enabled: true,
+                                curve: EqualizerCurve(gainsDb: [Float](repeating: 6, count: EqualizerLayout.slotCount),
+                                                      qs: flatQs(), preampDb: 0),
+                                balance: 0)
+            equalizer.configure(sampleRate: rate, channelCount: channels)
+
+            let transition = TransitionFilterProcessor()
+            transition.setCutoffs(lowPassHz: 1_000, highPassHz: 100)
+            transition.configure(sampleRate: rate, channelCount: channels)
+
+            let block = rampBlock(frames: 64)
+            let before = DSPTestSignals.contents(of: block)
+            equalizer.process(block)
+            transition.process(block)
+            XCTAssertEqual(DSPTestSignals.contents(of: block), before,
+                           "Invalid format (rate: \\(rate), channels: \\(channels)) must bypass DSP")
+        }
+    }
+
     // ---- Equaliser ------------------------------------------------------------
 
     func testEqImpulseResponseRingsOverManyFrames() {
