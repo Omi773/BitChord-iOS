@@ -140,12 +140,13 @@ public struct DownloadStore: Sendable {
     /// Leaves room for the dot and the longest supported extension under the 255-byte filename limit.
     static let maxStemBytes = 240
 
-    static func truncatedStem(_ value: String) -> String {
+    static func truncatedStem(_ value: String, maxBytes: Int = maxStemBytes) -> String {
+        let budget = max(0, maxBytes)
         var result = ""
         var byteCount = 0
         for character in value {
             let count = String(character).utf8.count
-            guard byteCount + count <= maxStemBytes else { break }
+            guard byteCount + count <= budget else { break }
             result.append(character)
             byteCount += count
         }
@@ -318,16 +319,20 @@ public struct DownloadStore: Sendable {
                 ($0.value >= 97 && $0.value <= 122)
             }
         }.prefix(16))
-        let shortened = Self.truncatedStem(cleaned)
-        let stem = cleaned.isEmpty || shortened.isEmpty ? "Track" : shortened
-        var candidate = importedDirectory.appending(path: ext.isEmpty ? stem : "\(stem).\(ext)", directoryHint: .notDirectory)
-        var counter = 2
-        while FileManager.default.fileExists(atPath: candidate.path(percentEncoded: false)) {
-            let name = "\(stem) (\(counter))"
-            candidate = importedDirectory.appending(path: ext.isEmpty ? name : "\(name).\(ext)", directoryHint: .notDirectory)
+        var counter = 1
+        while true {
+            let collisionSuffix = counter == 1 ? "" : " (\(counter))"
+            let extensionSuffix = ext.isEmpty ? "" : ".\(ext)"
+            let availableBytes = 255 - collisionSuffix.utf8.count - extensionSuffix.utf8.count
+            let shortened = Self.truncatedStem(cleaned, maxBytes: availableBytes)
+            let stem = cleaned.isEmpty || shortened.isEmpty ? "Track" : shortened
+            let name = stem + collisionSuffix + extensionSuffix
+            let candidate = importedDirectory.appending(path: name, directoryHint: .notDirectory)
+            guard FileManager.default.fileExists(atPath: candidate.path(percentEncoded: false)) else {
+                return candidate
+            }
             counter += 1
         }
-        return candidate
     }
 }
 
