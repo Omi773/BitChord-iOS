@@ -269,15 +269,16 @@ public enum Mp4Tagger {
     }
 
     static func parseBoxes(_ bytes: [UInt8], _ start: Int, _ end: Int) -> [BoxRef] {
+        guard start >= 0, end >= start, end <= bytes.count else { return [] }
         var out: [BoxRef] = []
         var pos = start
-        while pos + 8 <= end {
+        while end - pos >= 8 {
             let size32 = readU32(bytes, pos)
             let type = fourCC(bytes, pos + 4)
             var headerLen = 8
             var size = UInt64(size32)
             if size32 == 1 {
-                if pos + 16 > end { break }
+                guard end - pos >= 16 else { break }
                 size = readU64(bytes, pos + 8)
                 headerLen = 16
             } else if size32 == 0 {
