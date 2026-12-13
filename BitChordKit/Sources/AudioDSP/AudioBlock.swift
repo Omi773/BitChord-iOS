@@ -90,15 +90,26 @@ public final class AudioBlock {
         let sourceOffset = sourceStartFrame * channelCount
         let destinationOffset = destStartFrame * channelCount
         let sampleCount = frames * channelCount
-        if source === self,
-           destinationOffset > sourceOffset,
-           destinationOffset < sourceOffset + sampleCount {
-            // Pointer update is a memcpy-style operation; copy backwards when the
-            // destination overlaps later source samples, like memmove.
-            var index = sampleCount
-            while index > 0 {
-                index -= 1
-                samples[destinationOffset + index] = samples[sourceOffset + index]
+        if source === self {
+            if destinationOffset > sourceOffset,
+               destinationOffset < sourceOffset + sampleCount {
+                // Copy backwards when the destination overlaps later source samples.
+                var index = sampleCount
+                while index > 0 {
+                    index -= 1
+                    samples[destinationOffset + index] = samples[sourceOffset + index]
+                }
+            } else if destinationOffset < sourceOffset,
+                      sourceOffset < destinationOffset + sampleCount {
+                // Copy forwards when the destination overlaps earlier source samples.
+                var index = 0
+                while index < sampleCount {
+                    samples[destinationOffset + index] = samples[sourceOffset + index]
+                    index += 1
+                }
+            } else if destinationOffset != sourceOffset {
+                (samples + destinationOffset)
+                    .update(from: source.samples + sourceOffset, count: sampleCount)
             }
         } else {
             (samples + destinationOffset)
