@@ -169,6 +169,20 @@ final class DownloadLibraryStorageTests: XCTestCase {
     }
 
     /// A record outliving its file is pruned the first time it is read, every alias with it.
+    @MainActor
+    func testInvalidPersistedPathsArePrunedWithoutCrashingTheListing() async throws {
+        let library = DownloadLibrary(store: DownloadStore(root: try makeTemporaryDirectory()))
+        let id = "local:import:corrupt-path"
+        library.rememberImported(SavedTrackRecord(
+            videoId: id, title: "Broken", artist: "Unknown",
+            path: "../outside.m4a", origin: .imported
+        ))
+
+        XCTAssertTrue(library.songs().isEmpty)
+        XCTAssertTrue(await library.listSongs().isEmpty)
+        XCTAssertFalse(library.isDownloaded(id))
+    }
+
     func testAFileGoneFromUnderItsRecordIsPrunedOnRead() async throws {
         let harness = DownloadHarness(root: try makeTemporaryDirectory())
         await saveTwo(harness)
