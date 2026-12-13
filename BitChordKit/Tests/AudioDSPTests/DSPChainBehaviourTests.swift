@@ -30,7 +30,8 @@ final class DSPChainBehaviourTests: XCTestCase {
             (.nan, 2),
             (.infinity, 2),
             (768_001, 2),
-            (sampleRate, 0)
+            (sampleRate, 0),
+            (sampleRate, DSPLimits.maximumChannelCount + 1)
         ]
 
         for (rate, channels) in formats {
