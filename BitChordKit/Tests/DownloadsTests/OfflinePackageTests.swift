@@ -140,8 +140,8 @@ final class OfflineHlsPlaylistTests: XCTestCase {
     }
 
     func testHLSPlaylistCannotExpandAnUnboundedSegmentList() {
-        let segments = (0...OfflinePackageLimits.maxSegments).map { "seg-\\($0).m4s" }
-        let playlist = "#EXTM3U\\n#EXT-X-MAP:URI=\\\"init.mp4\\\"\\n" + segments.joined(separator: "\\n")
+        let segments = (0...OfflinePackageLimits.maxSegments).map { "seg-\($0).m4s" }
+        let playlist = "#EXTM3U\n#EXT-X-MAP:URI=\"init.mp4\"\n" + segments.joined(separator: "\n")
         XCTAssertThrowsError(try OfflineHls.parse(playlist, base: base))
     }
 
