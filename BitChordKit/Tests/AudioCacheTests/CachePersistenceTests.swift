@@ -95,6 +95,37 @@ final class CachePersistenceTests: XCTestCase {
         }
     }
 
+    func testReopeningDiscardsPersistedSpansWhoseEndWouldOverflow() async throws {
+        let directory = try makeTemporaryDirectory()
+        let key = AudioCacheKey.youtube(videoId: "overflowed-index")
+        do {
+            let cache = try makeCache(directory: directory)
+            let source = MemoryAudioSource(patternData(count: 400_000))
+            _ = try await readThroughCache(cache, key: key, source: source, range: 0..<400_000)
+            await cache.flush()
+        }
+
+        let index = try XCTUnwrap(
+            FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+                .first { $0.pathExtension == "json" }
+        )
+        let data = try Data(contentsOf: index)
+        var record = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var spans = try XCTUnwrap(record["spans"] as? [[String: Any]])
+        XCTAssertFalse(spans.isEmpty)
+        spans[0]["start"] = Int64.max
+        spans[0]["length"] = 1
+        record["spans"] = spans
+        try JSONSerialization.data(withJSONObject: record).write(to: index)
+
+        let reopened = try makeCache(directory: directory)
+        let ranges = await reopened.cachedRanges(of: key)
+        let usage = await reopened.usage()
+
+        XCTAssertTrue(ranges.isEmpty, "an overflowing persisted range is discarded rather than trapping")
+        XCTAssertEqual(usage.entryCount, 0)
+    }
+
     func testReopeningDropsSpansPastTheEndOfATruncatedFile() async throws {
         let directory = try makeTemporaryDirectory()
         let source = MemoryAudioSource(patternData(count: 2_000_000))
