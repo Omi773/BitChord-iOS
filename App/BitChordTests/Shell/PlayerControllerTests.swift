@@ -95,6 +95,14 @@ final class PlayerControllerWiringTests: XCTestCase {
         XCTAssertEqual(harness.engine.currentItem?.song?.videoId, songs[0].videoId)
     }
 
+    func testMediaTimeConversionRejectsNonFiniteAndClampsHugeValues() {
+        XCTAssertEqual(PlayerController.positionMilliseconds(.nan), 0)
+        XCTAssertEqual(PlayerController.positionMilliseconds(.infinity), 0)
+        XCTAssertEqual(PlayerController.positionMilliseconds(-1), 0)
+        XCTAssertEqual(PlayerController.positionMilliseconds(1.234), 1_234)
+        XCTAssertEqual(PlayerController.positionMilliseconds(.greatestFiniteMagnitude), Int64.max)
+    }
+
     func testSeekPersistsTheEngineClampedPosition() async throws {
         let directory = makeTemporaryDirectory(self)
         let store = LastPlayedStore(store: JSONFileStore(directory: directory))
