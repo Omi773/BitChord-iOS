@@ -63,6 +63,19 @@ final class BufferLayoutTests: XCTestCase {
         XCTAssertEqual(samples, expected)
     }
 
+    func testInterleavedBufferListsRejectExcessiveChannelCounts() {
+        var samples = [Float](repeating: 0.25, count: DSPLimits.maximumChannelCount + 1)
+        samples.withUnsafeMutableBufferPointer { buffer in
+            var list = AudioBufferList(
+                mNumberBuffers: 1,
+                mBuffers: AudioBuffer(mNumberChannels: UInt32(DSPLimits.maximumChannelCount + 1),
+                                      mDataByteSize: UInt32(buffer.count * MemoryLayout<Float>.size),
+                                      mData: UnsafeMutableRawPointer(buffer.baseAddress!))
+            )
+            XCTAssertNil(DSPChannels(bufferList: &list, frameCount: 1))
+        }
+    }
+
     /// Layouts the processors can't address are refused, and the audio left alone.
     func testUnsupportedLayoutsAreLeftUntouched() {
         var data = [Float](repeating: 0.5, count: 1_024)
