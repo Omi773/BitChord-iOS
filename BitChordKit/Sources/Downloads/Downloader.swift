@@ -503,8 +503,9 @@ struct Downloader: Sendable {
             }
             return segment
         }
-        guard boxes.contains(where: { $0.type == "moof" }),
-              boxes.contains(where: { $0.type == "mdat" }) else {
+        guard let moofIndex = boxes.firstIndex(where: { $0.type == "moof" }),
+              let mdatIndex = boxes.firstIndex(where: { $0.type == "mdat" }),
+              moofIndex < mdatIndex else {
             throw OfflinePackageError("This stream's format can't be saved on this device")
         }
         var out = Data()
