@@ -262,7 +262,7 @@ public struct DownloadStore: Sendable {
 
     private static func isSafeFileName(_ name: String) -> Bool {
         !name.isEmpty && name != "." && name != ".." &&
-        !name.contains("/") && !name.contains("\\\\") &&
+        !name.contains("/") && !name.contains("\\") &&
         !name.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
     }
 
