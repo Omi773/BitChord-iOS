@@ -254,6 +254,11 @@ final class OfflinePackageFlattenTests: XCTestCase {
             Data(box("mdat", [UInt8](repeating: 1, count: 16))),
             isInitialization: false
         ))
+        XCTAssertThrowsError(try Downloader.flatten(
+            Data(box("mdat", [UInt8](repeating: 1, count: 16))
+                 + box("moof", [UInt8](repeating: 1, count: 16))),
+            isInitialization: false
+        ))
     }
 
     /// The whole DASH route through the queue: manifest, init + media segments, flattened, tagged,
