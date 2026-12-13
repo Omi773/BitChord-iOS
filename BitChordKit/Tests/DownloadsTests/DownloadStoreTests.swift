@@ -93,6 +93,25 @@ final class DownloadNamingTests: XCTestCase {
         XCTAssertNil(store.relativePath(of: URL(fileURLWithPath: "/tmp/elsewhere.m4a")))
     }
 
+    func testPersistedPathsCannotEscapeTheDownloadStore() throws {
+        let root = try makeTemporaryDirectory()
+        let store = DownloadStore(root: root)
+        let outside = root.deletingLastPathComponent().appending(path: "outside-download-test.txt")
+        try Data("private".utf8).write(to: outside)
+        defer { try? FileManager.default.removeItem(at: outside) }
+
+        XCTAssertFalse(store.exists(relativePath: "../outside-download-test.txt"))
+        XCTAssertEqual(store.size(relativePath: "../outside-download-test.txt"), 0)
+        XCTAssertEqual(store.delete(relativePath: "../outside-download-test.txt"), 0)
+        XCTAssertEqual(try Data(contentsOf: outside), Data("private".utf8))
+
+        try store.prepare()
+        let escape = store.tracksDirectory.appending(path: "escape")
+        try FileManager.default.createSymbolicLink(at: escape, withDestinationURL: outside)
+        XCTAssertFalse(store.exists(relativePath: "Tracks/escape"))
+        XCTAssertEqual(store.size(relativePath: "Tracks/escape"), 0)
+    }
+
     /// Re-fetchable folders are kept out of backups; imports, which can't be fetched again, are not.
     func testBackupExclusionFollowsWhetherAFileCanBeFetchedAgain() throws {
         let store = DownloadStore(root: try makeTemporaryDirectory())
