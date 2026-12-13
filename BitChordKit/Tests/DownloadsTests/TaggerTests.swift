@@ -51,6 +51,18 @@ private func fakeMp4(mdatPayload: [UInt8], withUdta: [UInt8]? = nil) -> (bytes: 
 }
 
 final class Mp4TaggerTests: XCTestCase {
+    func testOutOfRangeCo64OffsetIsRejectedWithoutIntegerConversionTrap() {
+        let ftyp = box("ftyp", [UInt8](repeating: 0, count: 8))
+        let co64 = box("co64", [0, 0, 0, 0] + u32(1) + [UInt8](repeating: 0xFF, count: 8))
+        let trak = box("trak", box("mdia", box("minf", box("stbl", co64))))
+        let file = ftyp + box("moov", trak) + box("mdat", [1, 2, 3])
+
+        XCTAssertNil(Mp4Tagger.tag(
+            Data(file), title: "T", artist: "A", album: nil,
+            lyrics: nil, cover: nil, coverIsPng: false
+        ))
+    }
+
     func testTaggingPreservesMdatBytesAndRepointsStcoAtTheirNewOffset() throws {
         let payload = (1...24).map(UInt8.init)
         let (original, payloadOffset) = fakeMp4(mdatPayload: payload)
