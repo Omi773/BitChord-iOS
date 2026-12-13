@@ -33,6 +33,12 @@ struct StreamURLProbe: Sendable {
     static let readBytes: Int64 = 16 * 1024
     static let refusalCodes: Set<Int> = [403, 404, 410]
 
+    /// Keeps caller-supplied timeouts safe for both URLSession and nanosecond conversion.
+    static func boundedTimeout(_ value: TimeInterval) -> TimeInterval {
+        guard value.isFinite else { return 6 }
+        return min(max(value, 0.001), 60)
+    }
+
     /// The byte range the probe asks for: past the auth boundary when the file is long enough,
     /// and as wide as one real range request for this client.
     static func probeRange(for url: URL) -> ClosedRange<Int64> {
@@ -47,6 +53,7 @@ struct StreamURLProbe: Sendable {
 
     func probe(_ url: URL, headers: [String: String]) async -> Verdict {
         let range = Self.probeRange(for: url)
+        let timeout = Self.boundedTimeout(self.timeout)
         var request = URLRequest(url: url)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = timeout
