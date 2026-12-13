@@ -230,9 +230,9 @@ enum OfflineHls {
             }
             let attributes = trimmed.dropFirst(prefix.count)
             let method = attributes.split(separator: ",", omittingEmptySubsequences: false)
-                .first { $0.trimmingCharacters(in: .whitespaces).uppercased().hasPrefix("METHOD=") }
+                .first { String($0).trimmingCharacters(in: .whitespaces).uppercased().hasPrefix("METHOD=") }
             guard let method else { return true }
-            let value = method.trimmingCharacters(in: .whitespaces).dropFirst("METHOD=".count)
+            let value = String(method).trimmingCharacters(in: .whitespaces).dropFirst("METHOD=".count)
                 .trimmingCharacters(in: .whitespaces).uppercased()
             if value != "NONE" { return true }
         }
