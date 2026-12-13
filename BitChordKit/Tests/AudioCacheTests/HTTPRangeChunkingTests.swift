@@ -12,6 +12,17 @@ final class HTTPRangeChunkingTests: XCTestCase {
 
     // Ported from PlayerClientRangeTest.
 
+    func testNegativeByteRangesAreRejectedWithoutOpeningARequest() async {
+        let stream = ResolvedStream(url: URL(string: "https://example.com/track.m4a")!, origin: .addon)
+        let source = HTTPAudioSource(stream: stream)
+        do {
+            _ = try await source.read(-1..<10)
+            XCTFail("negative byte ranges must be rejected")
+        } catch {
+            XCTAssertTrue(error is AudioCacheError)
+        }
+    }
+
     func testGooglevideoRangesAreCappedAtOneMegabyte() {
         XCTAssertEqual(HTTPAudioSource.rangeBytes(for: gv("IOS")), 1_024 * 1_024)
         XCTAssertEqual(HTTPAudioSource.rangeBytes(for: gv("VISIONOS", "1.02")), 1_024 * 1_024)
