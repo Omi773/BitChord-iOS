@@ -53,6 +53,14 @@ final class DownloadTransferTests: XCTestCase {
         XCTAssertFalse(Downloader.isValidRangeCheckpoint(total: -1, written: 0))
     }
 
+    func testIgnoredRangeFallbackMustContainExactlyTheWholeFile() {
+        XCTAssertTrue(Downloader.isValidWholeResponse(total: 1_000, written: 0, bodyBytes: 1_000))
+        XCTAssertFalse(Downloader.isValidWholeResponse(total: 1_000, written: 0, bodyBytes: 1_001))
+        XCTAssertFalse(Downloader.isValidWholeResponse(total: 1_000, written: 0, bodyBytes: 999))
+        XCTAssertFalse(Downloader.isValidWholeResponse(total: 1_000, written: 100, bodyBytes: 1_000))
+        XCTAssertFalse(Downloader.isValidWholeResponse(total: 0, written: 0, bodyBytes: 0))
+    }
+
     func testPartialRangeResponsesMustMatchRequestedOffsetLengthAndTotal() {
         XCTAssertTrue(Downloader.isValidPartialResponse(
             contentRange: "bytes 100-199/1000", requestedStart: 100,
