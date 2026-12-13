@@ -142,6 +142,28 @@ final class DownloadNamingTests: XCTestCase {
         XCTAssertNil(store.relativePath(of: URL(fileURLWithPath: "/tmp/elsewhere.m4a")))
     }
 
+    func testBeginRejectsSymlinkAndDirectoryWriteTargets() throws {
+        let store = DownloadStore(root: try makeTemporaryDirectory())
+        try store.prepare()
+        let outside = store.root.deletingLastPathComponent().appending(path: "download-target-outside.txt")
+        try Data("keep".utf8).write(to: outside)
+        defer { try? FileManager.default.removeItem(at: outside) }
+
+        let targetLink = store.tracksDirectory.appending(path: "linked.flac")
+        try FileManager.default.createSymbolicLink(at: targetLink, withDestinationURL: outside)
+        XCTAssertThrowsError(try store.begin(name: "linked.flac"))
+
+        let partLink = store.tracksDirectory.appending(path: DownloadStore.partName(for: "part.flac", token: "test"))
+        try FileManager.default.createSymbolicLink(at: partLink, withDestinationURL: outside)
+        XCTAssertThrowsError(try store.begin(name: "part.flac", token: "test"))
+
+        let directoryTarget = store.tracksDirectory.appending(path: "folder.flac")
+        try FileManager.default.createDirectory(at: directoryTarget, withIntermediateDirectories: false)
+        XCTAssertThrowsError(try store.begin(name: "folder.flac"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: directoryTarget.path(percentEncoded: false)))
+        XCTAssertEqual(try Data(contentsOf: outside), Data("keep".utf8))
+    }
+
     func testPersistedDirectoryPathsCannotDeleteTheTracksFolder() throws {
         let store = DownloadStore(root: try makeTemporaryDirectory())
         try store.prepare()
