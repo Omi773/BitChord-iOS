@@ -60,6 +60,9 @@ final class DownloadTransferTests: XCTestCase {
         XCTAssertFalse(Downloader.isValidPackageCheckpoint(written: 0, nextSegment: -1, segmentCount: 3))
         XCTAssertFalse(Downloader.isValidPackageCheckpoint(written: 0, nextSegment: 4, segmentCount: 3))
         XCTAssertFalse(Downloader.isValidPackageCheckpoint(written: 0, nextSegment: 0, segmentCount: 0))
+        XCTAssertFalse(Downloader.isValidPackageCheckpoint(
+            written: 0, nextSegment: 0, segmentCount: OfflinePackageLimits.maxSegments + 1
+        ))
     }
 
     func testRangedResumeCheckpointsMustStayWithinTheDeclaredFile() {
