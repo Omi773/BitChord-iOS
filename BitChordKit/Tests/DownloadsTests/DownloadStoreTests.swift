@@ -107,6 +107,18 @@ final class DownloadNamingTests: XCTestCase {
         XCTAssertFalse(stem.hasSuffix("\u{FFFD}"))
     }
 
+    func testCollisionSuffixAndLongExtensionStayWithinFilenameByteLimit() throws {
+        let store = DownloadStore(root: try makeTemporaryDirectory())
+        let originalName = String(repeating: "界", count: 200) + ".abcdefghijklmnop"
+        let first = try store.importDestination(for: originalName)
+        XCTAssertLessThanOrEqual(first.lastPathComponent.utf8.count, 255)
+        try Data().write(to: first)
+
+        let second = try store.importDestination(for: originalName)
+        XCTAssertLessThanOrEqual(second.lastPathComponent.utf8.count, 255)
+        XCTAssertTrue(second.lastPathComponent.contains(" (2).abcdefghijklmnop"))
+    }
+
     func testImportedNamesCannotUseTheirExtensionToEscapeTheImportsFolder() throws {
         let store = DownloadStore(root: try makeTemporaryDirectory())
         let destination = try store.importDestination(for: "song.m4a/../../escape.bad/ext")
