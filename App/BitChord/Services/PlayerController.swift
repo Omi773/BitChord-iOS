@@ -423,7 +423,7 @@ final class PlayerController {
     /// Previous: back a track within the first 10 s, otherwise to the start of this one.
     @discardableResult
     func previous() -> Bool {
-        refusalNotice(queue.skipToPrevious(positionMs: Int64(engine.position * 1_000))) == .done
+        refusalNotice(queue.skipToPrevious(positionMs: Self.positionMilliseconds(engine.position))) == .done
     }
 
     func seek(to seconds: TimeInterval) {
@@ -434,8 +434,8 @@ final class PlayerController {
         engine.seek(to: seconds)
         // Here rather than in the checkpoint handler, which drops zeros: a seek to the start is real. The engine's
         // position is the clamped target.
-        if let song = currentSong { lastCheckpointMs[Self.itemID(for: song)] = Int64(engine.position * 1_000) }
-        queue.recordPlayhead(positionMs: Int64(engine.position * 1_000), isPlaying: engine.isPlaying)
+        if let song = currentSong { lastCheckpointMs[Self.itemID(for: song)] = Self.positionMilliseconds(engine.position) }
+        queue.recordPlayhead(positionMs: Self.positionMilliseconds(engine.position), isPlaying: engine.isPlaying)
         if isInParty { partySeekIntent?() }
     }
 
@@ -724,10 +724,19 @@ final class PlayerController {
         // song changes (Android's `keepVideoId = original.videoId`).
         if !song.isVideo, other.isVideo { keepVideoId = other.videoId }
         // The playhead as it is now, not as it was before the measurement: the track played on.
-        let positionMs = fromTheTop ? 0 : Self.alignedPosition(sourceMs: Int64(engine.position * 1_000), offsetMs: offsetMs,
+        let positionMs = fromTheTop ? 0 : Self.alignedPosition(sourceMs: Self.positionMilliseconds(engine.position), offsetMs: offsetMs,
                                                                targetDurationMs: Int64(other.durationMillis))
         swapCurrent(to: other, atMs: positionMs)
         if musicOnlyHold != nil { play() }
+    }
+
+    /// Converts media time to the queue's millisecond clock without trapping on
+    /// invalid AVFoundation times or an unexpectedly huge duration.
+    static func positionMilliseconds(_ seconds: TimeInterval) -> Int64 {
+        guard seconds.isFinite, seconds > 0 else { return 0 }
+        let milliseconds = seconds * 1_000
+        guard milliseconds.isFinite, milliseconds < Double(Int64.max) else { return Int64.max }
+        return Int64(milliseconds)
     }
 
     /// Where the other version picks up: the aligner's offset applied, never before the start
@@ -810,7 +819,7 @@ final class PlayerController {
     /// Writes the restart snapshot now. Call when the app leaves the foreground: iOS can kill a
     /// suspended app with an asynchronous write still queued.
     func flushPersistence() {
-        queue.flushPersistence(positionMs: Int64(engine.position * 1_000), isPlaying: engine.isPlaying)
+        queue.flushPersistence(positionMs: Self.positionMilliseconds(engine.position), isPlaying: engine.isPlaying)
     }
 
     func addObserver(_ observer: PlaybackEventObserver) {
@@ -1062,7 +1071,7 @@ final class PlayerController {
         // but 0 once it had to open the item (a skip, or nothing preloaded): then the last checkpoint,
         // at most one sampler interval old, is the best there is. A track that ended played from the
         // start, so the larger of the two is never wrong.
-        let live = Int64(engine.position * 1_000)
+        let live = Self.positionMilliseconds(engine.position)
         let checkpointed = previous.flatMap { lastCheckpointMs[Self.itemID(for: $0)] } ?? 0
         let previousPosition = reason.previousEnded ? max(live, checkpointed) : (checkpointed > 0 ? checkpointed : live)
         lastStartedSong = song
@@ -1119,8 +1128,8 @@ final class PlayerController {
         let playing = engine.isPlaying
         guard playing != lastReportedPlaying else { return }
         lastReportedPlaying = playing
-        let positionMs = Int64(engine.position * 1_000)
-        let durationMs = Int64(duration * 1_000)
+        let positionMs = Self.positionMilliseconds(engine.position)
+        let durationMs = Self.positionMilliseconds(duration)
         observers.values.forEach { $0.playback(didChangePlaying: playing, song: song, positionMs: positionMs, durationMs: durationMs) }
         // Sound is out of the speaker (Android called `lookForBetterCopy` from
         // `onIsPlayingChanged` when it turned true), so a cached row that was not eligible when it
