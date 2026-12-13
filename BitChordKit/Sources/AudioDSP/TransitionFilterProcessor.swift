@@ -116,9 +116,12 @@ public final class TransitionFilterProcessor: FloatAudioProcessor, @unchecked Se
 
     public func configure(sampleRate: Double, channelCount: Int) {
         let rs = render
-        rs.pointee.sampleRate = Float(sampleRate)
-        rs.pointee.channelCount = max(channelCount, 0)
-        let required = rs.pointee.channelCount * Self.stages * 2
+        let validFormat = sampleRate.isFinite && sampleRate > 0 && sampleRate <= 768_000 &&
+            channelCount > 0 && channelCount <= Int.max / (Self.stages * 2)
+        let configuredChannelCount = validFormat ? channelCount : 0
+        rs.pointee.sampleRate = validFormat ? Float(sampleRate) : 0
+        rs.pointee.channelCount = configuredChannelCount
+        let required = configuredChannelCount * Self.stages * 2
         if rs.pointee.stateCount != required {
             rs.pointee.lowState?.deallocate()
             rs.pointee.highState?.deallocate()
