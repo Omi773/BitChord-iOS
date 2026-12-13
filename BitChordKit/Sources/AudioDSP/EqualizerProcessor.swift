@@ -183,9 +183,12 @@ public final class EqualizerProcessor: FloatAudioProcessor, @unchecked Sendable 
 
     public func configure(sampleRate: Double, channelCount: Int) {
         let rs = render
-        rs.pointee.sampleRate = Float(sampleRate)
-        rs.pointee.channelCount = max(channelCount, 0)
-        let required = rs.pointee.channelCount * EqualizerLayout.slotCount * 2
+        let validFormat = sampleRate.isFinite && sampleRate > 0 && sampleRate <= 768_000 &&
+            channelCount > 0 && channelCount <= Int.max / (EqualizerLayout.slotCount * 2)
+        let configuredChannelCount = validFormat ? channelCount : 0
+        rs.pointee.sampleRate = validFormat ? Float(sampleRate) : 0
+        rs.pointee.channelCount = configuredChannelCount
+        let required = configuredChannelCount * EqualizerLayout.slotCount * 2
         if rs.pointee.filterStateCount != required {
             rs.pointee.filterState?.deallocate()
             rs.pointee.filterState = required > 0 ? .allocate(capacity: required) : nil
@@ -194,7 +197,7 @@ public final class EqualizerProcessor: FloatAudioProcessor, @unchecked Sendable 
         rs.pointee.filterState?.initialize(repeating: 0, count: required)
         if rs.pointee.channelGainCount != rs.pointee.channelCount {
             rs.pointee.channelGain?.deallocate()
-            rs.pointee.channelGain = channelCount > 0 ? .allocate(capacity: channelCount) : nil
+            rs.pointee.channelGain = configuredChannelCount > 0 ? .allocate(capacity: configuredChannelCount) : nil
             rs.pointee.channelGainCount = rs.pointee.channelCount
         }
         rs.pointee.channelGain?.initialize(repeating: 1, count: rs.pointee.channelGainCount)
