@@ -179,8 +179,9 @@ public struct DownloadStore: Sendable {
     /// The file already saved under this name in `Tracks/`, or nil. Asked before every download so a
     /// second tap adopts the first copy rather than writing another beside it.
     public func existing(name: String) -> URL? {
+        guard Self.isSafeFileName(name) else { return nil }
         let url = tracksDirectory.appending(path: name, directoryHint: .notDirectory)
-        return FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) ? url : nil
+        return isRegularFile(url) ? url : nil
     }
 
     /// Whether a recorded relative path still names a regular file. A damaged index must not
