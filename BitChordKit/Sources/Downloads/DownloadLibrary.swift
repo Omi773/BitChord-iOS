@@ -183,7 +183,9 @@ public final class DownloadLibrary {
     /// The disk half of a listing: whether each file is there, when it changed, and its cover.
     private nonisolated static func inspect(_ records: [SavedTrackRecord], store: DownloadStore) -> [ListedFile] {
         records.map { record in
-            let url = store.url(forRelativePath: record.path)
+            guard let url = store.validatedURL(forRelativePath: record.path) else {
+                return ListedFile(record: record, url: store.root)
+            }
             guard store.exists(relativePath: record.path) else { return ListedFile(record: record, url: url) }
             let artwork = record.artworkPath.flatMap { store.exists(relativePath: $0) ? store.url(forRelativePath: $0) : nil }
             return ListedFile(record: record, url: url, exists: true, modifiedMillis: DownloadStore.modificationMillis(url),
