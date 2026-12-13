@@ -132,10 +132,17 @@ public struct FileAudioSource: AudioRangeDataSource {
     }
 
     public func read(_ range: Range<Int64>) async throws -> Data {
+        guard range.lowerBound >= 0 else { return Data() }
+        let byteCount = range.upperBound - range.lowerBound
+        guard byteCount <= Int64(Int.max) else {
+            throw AudioCacheError.badResponse("file read range is too large")
+        }
+        guard byteCount > 0 else { return Data() }
+
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         try handle.seek(toOffset: UInt64(range.lowerBound))
-        return try handle.read(upToCount: Int(range.count)) ?? Data()
+        return try handle.read(upToCount: Int(byteCount)) ?? Data()
     }
 
     public var maxRangeBytes: Int64 { 4 * 1_024 * 1_024 }
