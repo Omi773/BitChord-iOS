@@ -14,6 +14,7 @@ struct OfflinePackageError: Error, Equatable, CustomStringConvertible {
 enum OfflinePackageLimits {
     static let maxManifestBytes = 4 * 1024 * 1024
     static let maxSegments = 50_000
+    static let maxSegmentBytes = 32 * 1024 * 1024
 }
 
 /// An offline copy of an MPEG-DASH audio manifest.
