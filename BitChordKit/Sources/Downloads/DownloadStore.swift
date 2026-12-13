@@ -124,7 +124,7 @@ public struct DownloadStore: Sendable {
         }
         if stem.isEmpty { stem = song.videoId }
         let trimmed = Self.truncatedStem(stem)
-        return "\(trimmed).\(ext)"
+        return "\(trimmed.isEmpty ? "Track" : trimmed).\(ext)"
     }
 
     /// Everything a filesystem, a shell or a share target would each object to for its own reasons,
@@ -296,7 +296,8 @@ public struct DownloadStore: Sendable {
         try prepare()
         let cleaned = Self.sanitise((originalName as NSString).deletingPathExtension)
         let ext = (originalName as NSString).pathExtension.lowercased()
-        let stem = cleaned.isEmpty ? "Track" : Self.truncatedStem(cleaned)
+        let shortened = Self.truncatedStem(cleaned)
+        let stem = cleaned.isEmpty || shortened.isEmpty ? "Track" : shortened
         var candidate = importedDirectory.appending(path: ext.isEmpty ? stem : "\(stem).\(ext)", directoryHint: .notDirectory)
         var counter = 2
         while FileManager.default.fileExists(atPath: candidate.path(percentEncoded: false)) {
