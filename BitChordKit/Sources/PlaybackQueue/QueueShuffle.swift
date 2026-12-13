@@ -43,8 +43,8 @@ public enum QueueShuffle {
         let autoplay = rest.filter { $0.queueTier == .autoplay }
         let queue = [songs[start]]
             + userQueue
-            + shuffler(Array(context.indices)).map { context[$0] }
-            + shuffler(Array(autoplay.indices)).map { autoplay[$0] }
+            + permutation(count: context.count, using: shuffler).map { context[$0] }
+            + permutation(count: autoplay.count, using: shuffler).map { autoplay[$0] }
         return (queue, original)
     }
 
@@ -62,7 +62,19 @@ public enum QueueShuffle {
     /// Randomises one section: `shuffler` permutes the section's own positions, which map back onto
     /// its queue indices.
     private static func shuffledSection(_ indices: [Int], _ shuffler: Shuffler) -> [Int] {
-        shuffler(Array(indices.indices)).map { indices[$0] }
+        permutation(count: indices.count, using: shuffler).map { indices[$0] }
+    }
+
+    /// Accepts only a complete permutation. The injected shuffler is useful for deterministic
+    /// tests and alternate ordering strategies, but a malformed result must never index outside a
+    /// queue section or silently duplicate/drop entries.
+    private static func permutation(count: Int, using shuffler: Shuffler) -> [Int] {
+        let expected = Array(0..<count)
+        let candidate = shuffler(expected)
+        guard candidate.count == count, Set(candidate) == Set(expected) else {
+            return expected
+        }
+        return candidate
     }
 
     /// Never returns a section's unchanged order when at least two tracks can move. A mathematically
