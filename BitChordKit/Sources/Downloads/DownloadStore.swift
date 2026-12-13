@@ -72,8 +72,27 @@ public struct DownloadStore: Sendable {
     // MARK: Paths
 
     /// The absolute URL of a path recorded relative to ``root``.
+    ///
+    /// Invalid paths are programmer errors; persisted paths must be checked with
+    /// ``exists(relativePath:)`` before resolving them.
     public func url(forRelativePath path: String) -> URL {
-        root.appending(path: path, directoryHint: .notDirectory)
+        guard let url = safeURL(forRelativePath: path) else {
+            preconditionFailure("Download path must stay inside the store root")
+        }
+        return url
+    }
+
+    /// Resolves a persisted path only when its components and any existing symlinks stay
+    /// inside the store. This protects the library index from traversal paths and symlink escapes.
+    private func safeURL(forRelativePath path: String) -> URL? {
+        guard !path.isEmpty, !path.hasPrefix("/"),
+              path.split(separator: "/", omittingEmptySubsequences: false)
+                .allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else { return nil }
+        let candidate = root.appending(path: path, directoryHint: .notDirectory).standardizedFileURL
+        let base = root.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
+        let resolved = candidate.resolvingSymlinksInPath().path(percentEncoded: false)
+        let prefix = base.hasSuffix("/") ? base : base + "/"
+        return resolved.hasPrefix(prefix) ? candidate : nil
     }
 
     /// `url` relative to ``root``, or nil when it lies outside it.
@@ -153,12 +172,14 @@ public struct DownloadStore: Sendable {
     /// Whether a recorded relative path still names a file. The record is this app's, but a
     /// restore, a storage purge or a crash mid-delete can leave it claiming a file that isn't there.
     public func exists(relativePath: String) -> Bool {
-        FileManager.default.fileExists(atPath: url(forRelativePath: relativePath).path(percentEncoded: false))
+        guard let url = safeURL(forRelativePath: relativePath) else { return false }
+        return FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
     }
 
     /// Bytes on disk for a recorded path, or 0 when it is gone.
     public func size(relativePath: String) -> Int64 {
-        Self.fileSize(url(forRelativePath: relativePath))
+        guard let url = safeURL(forRelativePath: relativePath) else { return 0 }
+        return Self.fileSize(url)
     }
 
     static func fileSize(_ url: URL) -> Int64 {
@@ -176,7 +197,7 @@ public struct DownloadStore: Sendable {
     /// Deletes a recorded file and returns how many bytes that freed (0 when it was already gone).
     @discardableResult
     public func delete(relativePath: String) -> Int64 {
-        let url = url(forRelativePath: relativePath)
+        guard let url = safeURL(forRelativePath: relativePath) else { return 0 }
         let bytes = Self.fileSize(url)
         do {
             try FileManager.default.removeItem(at: url)
