@@ -403,8 +403,9 @@ public final class AudioPlayerEngine {
         crossfade.onSeek()
         endLiveSkip()
         shortEnd = nil
-        let upper = duration > 0 ? duration : max(time, 0)
-        let target = min(max(time, 0), upper)
+        let requested = Self.safeStartPosition(time)
+        let upper = duration.isFinite && duration > 0 ? duration : requested
+        let target = min(requested, upper)
         position = target
         hasEnded = false
         // Sought mid-song as it was opened, this entry's clock would be off from the sound for the
