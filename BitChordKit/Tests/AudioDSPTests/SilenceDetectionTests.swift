@@ -31,6 +31,21 @@ final class SilenceDetectionTests: XCTestCase {
         XCTAssertEqual(detector.phase, .sound)
     }
 
+    func testTimelineDiscontinuitiesAtInt64BoundariesDoNotOverflow() {
+        let detector = makeDetector()
+        let silent = AudioBlock(channelCount: 2, capacityFrames: 12_000)
+        silent.reset(12_000)
+        detector.process(silent.channels, sourceFramePosition: Int64.min)
+
+        let next = AudioBlock(channelCount: 2, capacityFrames: 64)
+        next.reset(64)
+        detector.process(next.channels, sourceFramePosition: Int64.max - 64)
+        XCTAssertTrue(detector.drainEvents().contains { $0.kind == .interrupted })
+
+        detector.process(next.channels, sourceFramePosition: Int64.max)
+        XCTAssertEqual(detector.phase, .sound)
+    }
+
     // ---- What gets shortened ----------------------------------------------------
 
     func testSilenceShorterThanTheMinimumIsLeftAlone() {
