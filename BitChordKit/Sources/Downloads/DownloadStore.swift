@@ -310,7 +310,11 @@ public struct DownloadStore: Sendable {
     func importDestination(for originalName: String) throws -> URL {
         try prepare()
         let cleaned = Self.sanitise((originalName as NSString).deletingPathExtension)
-        let ext = (originalName as NSString).pathExtension.lowercased()
+        let rawExtension = (originalName as NSString).pathExtension.lowercased()
+        let ext = String(rawExtension.unicodeScalars.prefix(16).filter {
+            ($0.value >= 48 && $0.value <= 57) ||
+            ($0.value >= 97 && $0.value <= 122)
+        }.map(Character.init))
         let shortened = Self.truncatedStem(cleaned)
         let stem = cleaned.isEmpty || shortened.isEmpty ? "Track" : shortened
         var candidate = importedDirectory.appending(path: ext.isEmpty ? stem : "\(stem).\(ext)", directoryHint: .notDirectory)
