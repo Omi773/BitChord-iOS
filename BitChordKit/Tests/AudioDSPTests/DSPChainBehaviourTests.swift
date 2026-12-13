@@ -144,6 +144,22 @@ final class DSPChainBehaviourTests: XCTestCase {
         XCTAssertGreaterThan(rightEnergy, 1.0, "Crossfeed must produce signal on the right channel")
     }
 
+    func testSpatialAudioRejectsNonFiniteAndExcessiveSampleRates() {
+        for sampleRate in [Double.nan, .infinity, -.infinity, 0, 768_001, Double.greatestFiniteMagnitude] {
+            let spatial = SpatialAudioProcessor()
+            spatial.configure(sampleRate: sampleRate, channelCount: 2)
+            spatial.isEnabled = true
+
+            let block = rampBlock(frames: 64)
+            let before = DSPTestSignals.contents(of: block)
+            spatial.process(block)
+
+            XCTAssertEqual(DSPTestSignals.contents(of: block), before,
+                           "Invalid sample rate \\(sampleRate) must leave audio untouched")
+            XCTAssertFalse(spatial.appliesToConfiguredFormat)
+        }
+    }
+
     func testSpatialBypassPassesSamplesThroughUntouchedWhenDisabled() {
         let spatial = SpatialAudioProcessor()
         spatial.configure(sampleRate: sampleRate, channelCount: 2)
