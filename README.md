@@ -1,4 +1,4 @@
-![BitChord app icon](.github/assets/icon.png)
+<img src=".github/assets/icon.png" width="120" alt="BitChord app icon">
 
 # BitChord for iOS
 
