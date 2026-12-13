@@ -103,7 +103,7 @@ final class DownloadNamingTests: XCTestCase {
         XCTAssertEqual(destination.deletingLastPathComponent().standardizedFileURL,
                        store.importedDirectory.standardizedFileURL)
         XCTAssertFalse(destination.lastPathComponent.contains("/"))
-        XCTAssertFalse(destination.lastPathComponent.contains("\\\\"))
+        XCTAssertFalse(destination.lastPathComponent.contains("\\"))
     }
 
     func testACharacterLargerThanTheFilenameBudgetUsesTheFallbackName() {
