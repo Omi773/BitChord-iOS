@@ -41,7 +41,7 @@ final class OfflineDashManifestTests: XCTestCase {
         )))
         XCTAssertThrowsError(try OfflineDash.parse(manifest(entries: #"<S d="-1"/>"#)))
         XCTAssertThrowsError(try OfflineDash.parse(manifest(timescale: "NaN", entries: #"<S d="1"/>"#)))
-        XCTAssertThrowsError(try OfflineDash.parse(manifest(entries: #"<S d="1" r="50000"/>"#)))
+        XCTAssertThrowsError(try OfflineDash.parse(manifest(entries: #"<S d="1" r="49999"/>"#)))
     }
 
     func testTheTimelineExpandsToOneEntryPerSegment() throws {
@@ -154,7 +154,7 @@ final class OfflineHlsPlaylistTests: XCTestCase {
     }
 
     func testHLSPlaylistCannotExpandAnUnboundedSegmentList() {
-        let segments = (0...OfflinePackageLimits.maxSegments).map { "seg-\($0).m4s" }
+        let segments = (0..<OfflinePackageLimits.maxSegments).map { "seg-\($0).m4s" }
         let playlist = "#EXTM3U\n#EXT-X-MAP:URI=\"init.mp4\"\n" + segments.joined(separator: "\n")
         XCTAssertThrowsError(try OfflineHls.parse(playlist, base: base))
     }
