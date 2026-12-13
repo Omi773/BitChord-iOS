@@ -135,6 +135,55 @@ final class OfflineHlsPlaylistTests: XCTestCase {
     }
 }
 
+final class OfflineManifestLimitTests: XCTestCase {
+    func testRemoteManifestWithoutContentLengthIsStillBounded() async throws {
+        let stub = URLProtocolStub()
+        let body = Data(repeating: 0x41, count: OfflinePackageLimits.maxManifestBytes + 1)
+        stub.register(host: "manifest.example.com") { _ in
+            .data(body, headers: ["Content-Type": "application/xml"])
+        }
+        let store = DownloadStore(root: try makeTemporaryDirectory())
+        let transport = URLSessionDownloadTransport(
+            configuration: stub.makeConfiguration(), stagingDirectory: store.stagingDirectory
+        )
+        let downloader = Downloader(
+            transport: transport, http: stub.makeSession(), chunkBytes: 1_024, retryDelays: []
+        )
+
+        do {
+            _ = try await downloader.text(
+                URL(string: "https://manifest.example.com/track.mpd")!, headers: [:], what: "DASH manifest"
+            )
+            XCTFail("oversized manifest should be rejected")
+        } catch let error as OfflinePackageError {
+            XCTAssertEqual(error.message, "DASH manifest is too large")
+        }
+    }
+
+    func testLocalManifestIsSubjectToTheSameSizeLimit() async throws {
+        let stub = URLProtocolStub()
+        let store = DownloadStore(root: try makeTemporaryDirectory())
+        let transport = URLSessionDownloadTransport(
+            configuration: stub.makeConfiguration(), stagingDirectory: store.stagingDirectory
+        )
+        var downloader = Downloader(
+            transport: transport, http: stub.makeSession(), chunkBytes: 1_024, retryDelays: []
+        )
+        downloader.localPlaylist = { _ in
+            String(repeating: "x", count: OfflinePackageLimits.maxManifestBytes + 1)
+        }
+
+        do {
+            _ = try await downloader.text(
+                URL(string: "bitchord://local/track.mpd")!, headers: [:], what: "DASH manifest"
+            )
+            XCTFail("oversized local manifest should be rejected")
+        } catch let error as OfflinePackageError {
+            XCTAssertEqual(error.message, "DASH manifest is too large")
+        }
+    }
+}
+
 /// The iOS half: segments flattened into one fragmented `.m4a` that AVFoundation plays and the
 /// tagger can tag. Uses real segments cut by AVAssetWriter's own HLS segmenter.
 final class OfflinePackageFlattenTests: XCTestCase {
