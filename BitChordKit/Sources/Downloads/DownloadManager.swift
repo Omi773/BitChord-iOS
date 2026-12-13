@@ -315,7 +315,7 @@ public final class DownloadManager {
         // Cancel as one queue operation. Calling cancel(_:) repeatedly starts workers
         // between removals, so a queued job can begin just before its own turn is cancelled.
         pending.removeAll()
-        let jobs = running.values
+        let jobs = Array(running.values)
         running.removeAll()
         for entry in jobs { entry.task.cancel() }
         for id in ids {
