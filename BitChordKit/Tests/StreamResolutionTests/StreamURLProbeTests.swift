@@ -36,6 +36,12 @@ final class StreamURLProbeTests: XCTestCase {
         XCTAssertEqual(StreamURLProbe.probeRange(for: gv(clen: 1_048_576 + 16_385)).lowerBound, 1_048_576)
     }
 
+    func testNonPositiveClenFallsBackToAnUnknownLengthProbe() {
+        XCTAssertEqual(StreamURLProbe.probeRange(for: gv(clen: 0)), 0...1_048_575)
+        XCTAssertEqual(StreamURLProbe.probeRange(for: gv(clen: -1)), 0...1_048_575)
+        XCTAssertEqual(StreamURLProbe.probeRange(for: gv(clen: Int64.min)), 0...1_048_575)
+    }
+
     func testURLsWithoutALengthAreProbedFromTheStart() {
         XCTAssertEqual(StreamURLProbe.probeRange(for: gv(clen: nil)), 0...1_048_575)
         let foreign = URL(string: "https://cdn.example.com/track.m4a")!
