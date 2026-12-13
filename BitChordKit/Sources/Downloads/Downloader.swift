@@ -120,6 +120,12 @@ struct Downloader: Sendable {
         written >= 0 && segmentCount > 0 && nextSegment >= 0 && nextSegment <= segmentCount
     }
 
+    static func isCompleteBody(expectedLength: Int64?, actualLength: Int64) -> Bool {
+        guard actualLength > 0 else { return false }
+        guard let expectedLength, expectedLength > 0 else { return true }
+        return actualLength == expectedLength
+    }
+
     static let refusalCodes: Set<Int> = [403, 404, 410]
 
     // MARK: Progressive, ranged (googlevideo)
@@ -424,8 +430,13 @@ struct Downloader: Sendable {
                     ? "DASH segment failed (HTTP \(result.statusCode))"
                     : "HLS fragment failed (HTTP \(result.statusCode))")
             }
+            guard Self.isCompleteBody(
+                expectedLength: result.header("Content-Length").flatMap(Int64.init),
+                actualLength: result.byteCount
+            ) else {
+                throw OfflinePackageError("A media segment stopped before all its bytes arrived")
+            }
             let body = try Data(contentsOf: result.fileURL)
-            guard !body.isEmpty else { throw OfflinePackageError("Empty segment") }
             let flattened = try Self.flatten(body, isInitialization: index == 0)
             let byteCount = Int64(flattened.count)
             guard state.written <= Int64.max - byteCount else {
