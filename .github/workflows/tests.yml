@@ -38,7 +38,7 @@ jobs:
 
       - name: Validate privacy manifest property lists
         run: |
-          for manifest in App/Config/*-PrivacyInfo.xcprivacy; do
+          find App/Config -name PrivacyInfo.xcprivacy -print0 | while IFS= read -r -d '' manifest; do
             plutil -lint "$manifest"
           done
 
