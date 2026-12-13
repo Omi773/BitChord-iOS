@@ -82,6 +82,12 @@ public struct DownloadStore: Sendable {
         return url
     }
 
+    /// A non-trapping lookup for paths read from persisted metadata. Returns nil for
+    /// traversal paths or symlinks that resolve outside the store.
+    public func validatedURL(forRelativePath path: String) -> URL? {
+        safeURL(forRelativePath: path)
+    }
+
     /// Resolves a persisted path only when its components and any existing symlinks stay
     /// inside the store. This protects the library index from traversal paths and symlink escapes.
     private func safeURL(forRelativePath path: String) -> URL? {
