@@ -34,6 +34,15 @@ final class AudioProcessingTapTests: XCTestCase {
         try? FileManager.default.removeItem(at: fileURL)
     }
 
+    func testSourceTimestampConversionRejectsInvalidAndOutOfRangeValues() {
+        XCTAssertEqual(dspSourceFramePosition(seconds: 1.5, sampleRate: 44_100), 66_150)
+        XCTAssertEqual(dspSourceFramePosition(seconds: -1, sampleRate: 44_100), -44_100)
+        XCTAssertNil(dspSourceFramePosition(seconds: .nan, sampleRate: 44_100))
+        XCTAssertNil(dspSourceFramePosition(seconds: .infinity, sampleRate: 44_100))
+        XCTAssertNil(dspSourceFramePosition(seconds: 1, sampleRate: .infinity))
+        XCTAssertNil(dspSourceFramePosition(seconds: Double.greatestFiniteMagnitude, sampleRate: 44_100))
+    }
+
     func testTheTapRunsTheChainOverTheItemsAudio() async throws {
         let chain = DSPChain()
         chain.apply(AudioDSPSettings(equalizer: EqualizerSettings(isEnabled: true, mode: .manual, balance: -1),
