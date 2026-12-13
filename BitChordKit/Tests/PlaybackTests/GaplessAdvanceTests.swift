@@ -36,6 +36,17 @@ final class GaplessAdvanceTests: EngineTestCase {
         XCTAssertEqual(h.processors[deckID == .a ? .b : .a]?.frames, 0)
     }
 
+    func testRequestedStartPositionsAreFiniteNonnegativeAndRepresentable() {
+        XCTAssertEqual(AudioPlayerEngine.safeStartPosition(.nan), 0)
+        XCTAssertEqual(AudioPlayerEngine.safeStartPosition(.infinity), 0)
+        XCTAssertEqual(AudioPlayerEngine.safeStartPosition(-1), 0)
+        XCTAssertEqual(AudioPlayerEngine.safeStartPosition(12.5), 12.5)
+        XCTAssertEqual(
+            AudioPlayerEngine.safeStartPosition(.greatestFiniteMagnitude),
+            Double(Int64.max / 1_000)
+        )
+    }
+
     func testNonFiniteSeekPositionsAreIgnored() async throws {
         let item = try tone(5, name: "gapless-invalid-seek")
         let h = harness(queue: [item])
