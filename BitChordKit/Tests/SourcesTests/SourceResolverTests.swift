@@ -8,6 +8,14 @@ import BitChordTestSupport
 /// tests added for the iOS entry points (the StreamResolving race, downloads, pins).
 final class SourceResolverTests: XCTestCase {
 
+    func testTimeoutNanosecondsAreSafeForInvalidAndExtremeDurations() {
+        XCTAssertEqual(SourceResolver.timeoutNanoseconds(0.5), 500_000_000)
+        XCTAssertEqual(SourceResolver.timeoutNanoseconds(-1), 0)
+        XCTAssertEqual(SourceResolver.timeoutNanoseconds(.nan), 0)
+        XCTAssertEqual(SourceResolver.timeoutNanoseconds(.infinity), 0)
+        XCTAssertEqual(SourceResolver.timeoutNanoseconds(61), 60_000_000_000)
+    }
+
     // MARK: Format reporting (Core's StreamFormat, as the resolver reads it)
 
     func testLosslessIsDecidedByCodecNotBitrate() {
