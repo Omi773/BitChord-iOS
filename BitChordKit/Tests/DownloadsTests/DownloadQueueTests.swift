@@ -84,9 +84,14 @@ final class DownloadTransferTests: XCTestCase {
             contentRange: "bytes 100-200/1000", requestedStart: 100,
             requestedLength: 100, total: 1_000, bodyBytes: 101
         ))
-        XCTAssertFalse(Downloader.isValidPartialResponse(
+        // A prematurely ended body is resumable from its actual byte count.
+        XCTAssertTrue(Downloader.isValidPartialResponse(
             contentRange: "bytes 100-199/1000", requestedStart: 100,
             requestedLength: 100, total: 1_000, bodyBytes: 99
+        ))
+        XCTAssertFalse(Downloader.isValidPartialResponse(
+            contentRange: "bytes 100-199/1000", requestedStart: 100,
+            requestedLength: 100, total: 1_000, bodyBytes: 0
         ))
         XCTAssertFalse(Downloader.isValidPartialResponse(
             contentRange: "bytes 100-199/*", requestedStart: 100,
