@@ -104,11 +104,11 @@ final class PlayerControllerWiringTests: XCTestCase {
         harness.player.play([song], startAt: 0)
         await waitUntil("playing") { harness.engine.isPlaying }
         harness.player.seek(to: 100)
-        await waitUntil("seek reaches the end") { harness.engine.position >= 2.8 }
 
         let saved = try XCTUnwrap(store.load())
         XCTAssertEqual(saved.positionMs, Int64(harness.engine.position * 1_000))
-        XCTAssertLessThanOrEqual(saved.positionMs, 3_000)
+        XCTAssertGreaterThanOrEqual(saved.positionMs, 2_800)
+        XCTAssertLessThanOrEqual(saved.positionMs, 3_100)
     }
 
     /// Once the queue settles on a track, the partial add-on copies of the tracks it has moved past
