@@ -22,9 +22,10 @@ extension AudioPlayerEngine {
         // source, not an attempt spent.
         if let missing = Self.missingFile(in: error, item: item), let sourceRecovery, !restreamedMissingFiles.contains(item.id) {
             restreamedMissingFiles.insert(item.id)
+            let generation = loadGeneration
             Task { [weak self] in
                 let replacement = try? await sourceRecovery(item, .missingLocalFile(missing))
-                guard let self, self.currentItem?.id == item.id else { return }
+                guard let self, generation == self.loadGeneration, self.currentItem?.id == item.id else { return }
                 guard let replacement else {
                     PlaybackLog.warning("\(item.id) is a local file that is gone and has no stream behind it", about: item.trackID)
                     self.recordFailure(item: item, error: error, at: at)
@@ -91,6 +92,7 @@ extension AudioPlayerEngine {
             lastError = PlaybackError(itemID: item.id, message: message, isPermanent: false, attempt: attempt)
             delegate?.audioPlayerEngine(self, didFail: lastError!, willRetry: true)
             let sourceRecovery = self.sourceRecovery
+            let generation = loadGeneration
             // Read now, not after the delay: it describes this failure.
             let networkFault = RecoveryLedger.isNetworkFault(error)
             let reason: RecoveryReason = RecoveryLedger.isSystemFault(error) ? .systemFault : .retry(attempt: attempt, networkFault: networkFault)
@@ -98,9 +100,10 @@ extension AudioPlayerEngine {
                 // Long enough for the failed source to let go of its cache entry.
                 try? await Task.sleep(for: .seconds(RecoveryLedger.recoveryDelay))
                 // Play in the meantime already reopened it (see `play()`): that open stands.
-                guard let self, self.currentItem?.id == item.id, !self.isLoadingItem, !self.active.isPlaying else { return }
+                guard let self, generation == self.loadGeneration, self.currentItem?.id == item.id,
+                      !self.isLoadingItem, !self.active.isPlaying else { return }
                 let replacement = try? await sourceRecovery?(item, reason)
-                guard self.currentItem?.id == item.id else { return }
+                guard generation == self.loadGeneration, self.currentItem?.id == item.id else { return }
                 PlaybackLog.debug("retrying \(item.id) from \(position)s (attempt \(attempt))", about: item.trackID)
                 var reopened = item
                 if let replacement { reopened.source = replacement }
