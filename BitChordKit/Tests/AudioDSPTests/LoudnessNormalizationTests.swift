@@ -74,6 +74,21 @@ final class LoudnessNormalizationTests: XCTestCase {
         XCTAssertEqual(DSPTestSignals.run(off, tone, sampleRate: sampleRate), tone)
     }
 
+    func testInvalidSampleRatesLeaveLoudnessSamplesUntouched() {
+        let normalizer = LoudnessNormalizer()
+        normalizer.setTrackLoudness(-3)
+        let block = AudioBlock(channelCount: 2, capacityFrames: 4)
+        block.samples.update(repeating: 0.5, count: 8)
+        block.setFrameCount(4)
+
+        for sampleRate in [Double.nan, .infinity, 0, 768_001] {
+            normalizer.configure(sampleRate: sampleRate, channelCount: 2)
+            normalizer.process(block.channels)
+            XCTAssertEqual(Array(UnsafeBufferPointer(start: block.samples, count: 8)),
+                           [Float](repeating: 0.5, count: 8), "sample rate: \\(sampleRate)")
+        }
+    }
+
     /// Below the compressor's knee the stage is exactly the gain.
     func testBelowTheKneeTheGainIsAppliedExactly() {
         for (figure, expectedDb) in [(6.0, -6.0), (-3.0, 3.0), (12.5, -12.5)] {
