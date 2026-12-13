@@ -157,7 +157,7 @@ final class OfflineHlsPlaylistTests: XCTestCase {
         XCTAssertEqual(refusal("#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"k\"\n#EXT-X-MAP:URI=\"i.mp4\"\na.m4s"), "Encrypted HLS cannot be saved")
         XCTAssertEqual(refusal("#EXTM3U\n#EXT-X-KEY:METHOD=NONE\n#EXT-X-KEY:METHOD=AES-128,URI=\"k\"\n#EXT-X-MAP:URI=\"i.mp4\"\na.m4s"), "Encrypted HLS cannot be saved")
         XCTAssertEqual(refusal("#EXTM3U\n#EXT-X-SESSION-KEY:METHOD=AES-128,URI=\"k\"\n#EXT-X-STREAM-INF:BANDWIDTH=128000\nmedia.m3u8"), "Encrypted HLS cannot be saved")
-        XCTAssertNil(refusal("#EXTM3U\n#EXT-X-KEY:METHOD=NONE\n#EXT-X-MAP:URI=\"i.mp4\"\na.m4s"))
+        XCTAssertNil(refusal("#EXTM3U\n#EXT-X-KEY:METHOD=NONE\n#EXT-X-MAP:URI=\"i.mp4\"\na.m4s\nb.m4s"))
         XCTAssertEqual(refusal("<html>"), "Invalid HLS playlist")
         XCTAssertEqual(refusal("#EXTM3U\n#EXTINF:4,\na.ts\n"), "This stream's format can't be saved on this device")
         XCTAssertEqual(refusal("#EXTM3U\n#EXT-X-ENDLIST"), "HLS playlist has no fragments")
