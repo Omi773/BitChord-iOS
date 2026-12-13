@@ -103,7 +103,8 @@ public final class DSPChain: FloatAudioProcessor, @unchecked Sendable {
 
     public func configure(sampleRate: Double, channelCount: Int) {
         guard sampleRate.isFinite, sampleRate >= 1, sampleRate <= 768_000,
-              channelCount > 0, channelCount <= Int.max / (EqualizerLayout.slotCount * 2) else {
+              channelCount > 0, channelCount <= DSPLimits.maximumChannelCount,
+              channelCount <= Int.max / (EqualizerLayout.slotCount * 2) else {
             reset()
             return
         }
