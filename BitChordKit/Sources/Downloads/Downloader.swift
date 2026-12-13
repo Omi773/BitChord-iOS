@@ -508,7 +508,7 @@ struct Downloader: Sendable {
         return out
     }
 
-    priv    func text(_ url: URL, headers: [String: String], what: String) async throws -> String {
+    func text(_ url: URL, headers: [String: String], what: String) async throws -> String {
         if let local = localPlaylist?(url) {
             guard local.utf8.count <= OfflinePackageLimits.maxManifestBytes else {
                 throw OfflinePackageError("\(what) is too large")
