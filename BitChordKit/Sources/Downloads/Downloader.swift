@@ -451,7 +451,7 @@ struct Downloader: Sendable {
                     : "HLS fragment failed (HTTP \(result.statusCode))")
             }
             guard Self.isCompleteBody(
-                expectedLength: result.header("Content-Length").flatMap(Int64.init),
+                expectedLength: result.header("Content-Length").flatMap { Int64($0) },
                 actualLength: result.byteCount
             ) else {
                 throw OfflinePackageError("A media segment stopped before all its bytes arrived")
