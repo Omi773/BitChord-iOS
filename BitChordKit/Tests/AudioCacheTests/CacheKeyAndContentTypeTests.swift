@@ -43,6 +43,15 @@ final class CacheKeyAndContentTypeTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(AudioCacheKey.self, from: data), key)
     }
 
+    func testCacheReaderRejectsAReadWhoseEndWouldOverflow() async throws {
+        let cache = try makeCache()
+        let reader = AudioCacheReader(key: .youtube(videoId: "boundary"), store: cache.store, size: -1)
+
+        let data = await reader.read(at: Int64.max - 1, count: 2)
+
+        XCTAssertTrue(data.isEmpty)
+    }
+
     // MARK: Content types
 
     func testMIMETypesMapToTheUTIsAVFoundationWants() {

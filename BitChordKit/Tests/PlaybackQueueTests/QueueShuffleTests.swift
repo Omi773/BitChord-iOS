@@ -71,6 +71,34 @@ final class QueueShuffleTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(started), 2)
     }
 
+
+    func testMalformedShufflerFallsBackToACompleteSectionPermutation() {
+        let upcoming = [
+            testSong("c1"), testSong("c2"), testSong("c3"),
+            testSong("a1", tier: .autoplay), testSong("a2", tier: .autoplay)
+        ]
+        let malformed: QueueShuffle.Shuffler = { _ in [0, 0] }
+        let order = QueueShuffle.shuffledOrder(upcoming: upcoming, shuffler: malformed)
+
+        XCTAssertEqual(order.count, upcoming.count)
+        XCTAssertEqual(Set(order), Set(upcoming.indices))
+        XCTAssertEqual(order.map { upcoming[$0].videoId }, ["c1", "c2", "c3", "a1", "a2"])
+    }
+
+    func testStartingOrderMalformedShufflerCannotDuplicateOrDropSongs() {
+        let songs = [
+            testSong("selected", entryId: "selected"),
+            testSong("c1", entryId: "c1"),
+            testSong("c2", entryId: "c2"),
+            testSong("c3", entryId: "c3")
+        ]
+        let malformed: QueueShuffle.Shuffler = { _ in [0, 0] }
+        let result = QueueShuffle.startingOrder(songs, startIndex: 0, shuffler: malformed)
+
+        XCTAssertEqual(result.queue.map(\.videoId), ["selected", "c1", "c2", "c3"])
+        XCTAssertEqual(Set(result.queue.map(\.queueEntryId)), Set(songs.map(\.queueEntryId)))
+    }
+
     func testTheShuffledOrderKeepsSectionsAndNeverReturnsAnUnchangedSection() {
         let upcoming = [
             testSong("c1"), testSong("u1", tier: .userQueue), testSong("c2"),

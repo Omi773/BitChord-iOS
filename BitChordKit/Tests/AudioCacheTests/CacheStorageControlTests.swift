@@ -8,6 +8,17 @@ import BitChordTestSupport
 final class CacheStorageControlTests: XCTestCase {
     private let mb: Int64 = 1_024 * 1_024
 
+    func testCacheRangeQueriesDoNotOverflowAtInt64Boundary() async throws {
+        let cache = try makeCache()
+        let key = AudioCacheKey.youtube(videoId: "range-boundary")
+
+        let contiguous = await cache.store.cachedLength(key, position: Int64.max - 1, length: 2)
+        let scattered = await cache.store.cachedBytes(key, position: Int64.max - 1, length: 2)
+
+        XCTAssertEqual(contiguous, 0)
+        XCTAssertEqual(scattered, 0)
+    }
+
     func testUsageReportsWhatIsOnDisk() async throws {
         let directory = try makeTemporaryDirectory()
         let cache = try makeCache(directory: directory)

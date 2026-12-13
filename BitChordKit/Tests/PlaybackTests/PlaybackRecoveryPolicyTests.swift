@@ -35,6 +35,28 @@ final class RecoveryLedgerTests: XCTestCase {
         XCTAssertEqual(ledger.recordFailure(itemID: "a", verdict: "age-restricted"), .giveUp(skipReason: "age-restricted", attempt: 1))
     }
 
+    func testReplayingAnAudibleItemDoesNotReuseItsPreviousAudibleHistory() {
+        var ledger = RecoveryLedger()
+        ledger.itemBecameCurrent("a")
+        ledger.itemBecameAudible("a")
+
+        // A different item becomes current, then the original item is selected again.
+        ledger.itemBecameCurrent("b")
+        ledger.itemBecameCurrent("a")
+
+        XCTAssertEqual(ledger.recordFailure(itemID: "a", verdict: nil), .retry(attempt: 1))
+        ledger.retryingItemID = "a"
+        ledger.itemBecameCurrent("a")
+        XCTAssertEqual(ledger.recordFailure(itemID: "a", verdict: nil), .retry(attempt: 2))
+        ledger.retryingItemID = "a"
+        ledger.itemBecameCurrent("a")
+        XCTAssertEqual(
+            ledger.recordFailure(itemID: "a", verdict: nil),
+            .giveUp(skipReason: "failed to start after 3 attempts", attempt: 3),
+            "a replay that never made sound must be skippable"
+        )
+    }
+
     func testANewTrackOrTheListenerAskingAgainIsACleanSlate() {
         var ledger = RecoveryLedger()
         ledger.itemBecameCurrent("a")

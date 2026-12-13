@@ -25,9 +25,12 @@ public final class AudioCacheReader: Sendable {
     /// of stream.
     public func read(at position: Int64, count: Int) async -> Data {
         guard count > 0, position >= 0 else { return Data() }
+        let requestedCount = Int64(count)
+        // A caller-provided offset near the end of Int64 must not wrap the read end negative.
+        guard requestedCount <= Int64.max - position else { return Data() }
         var data = Data()
         var cursor = position
-        let end = position + Int64(count)
+        let end = position + requestedCount
         while cursor < end, let piece = await store.read(key, at: cursor, maxLength: end - cursor) {
             data.append(piece)
             cursor += Int64(piece.count)

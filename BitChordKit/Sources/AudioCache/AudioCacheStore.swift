@@ -301,8 +301,10 @@ actor AudioCacheStore {
     /// `length`) when `position` is cached, otherwise minus the length of the hole.
     func cachedLength(_ key: AudioCacheKey, position: Int64, length: Int64) async -> Int64 {
         await ensureLoaded()
-        guard length > 0 else { return 0 }
-        let end = position + length
+        guard position >= 0, length > 0 else { return 0 }
+        let addition = position.addingReportingOverflow(length)
+        let end = addition.overflow ? Int64.max : addition.partialValue
+        guard end > position else { return 0 }
         let runs = committedRuns(key)
         if let run = runs.first(where: { $0.lowerBound <= position && position < $0.upperBound }) {
             return min(run.upperBound, end) - position
@@ -314,8 +316,10 @@ actor AudioCacheStore {
     /// Media3's `getCachedBytes`: every cached byte in the range, however scattered.
     func cachedBytes(_ key: AudioCacheKey, position: Int64, length: Int64) async -> Int64 {
         await ensureLoaded()
-        guard length > 0 else { return 0 }
-        let end = position + length
+        guard position >= 0, length > 0 else { return 0 }
+        let addition = position.addingReportingOverflow(length)
+        let end = addition.overflow ? Int64.max : addition.partialValue
+        guard end > position else { return 0 }
         return (entries[key]?.spans ?? []).reduce(0) { total, span in
             total + max(0, min(span.end, end) - max(span.start, position))
         }
