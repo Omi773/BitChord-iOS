@@ -122,9 +122,14 @@ public enum Mp4Tagger {
         }
 
         // Absolute offsets at or past the end of the replaced region move with it.
-        let threshold = UInt64(replaceEnd)
-        func shifted(_ value: UInt64) -> UInt64 {
-            value >= threshold ? UInt64(Int64(value) + Int64(delta)) : value
+        func shifted(_ value: UInt64) -> UInt64? {
+            // Offset tables are untrusted file data. Converting an arbitrary UInt64 to
+            // Int64, or adding the splice delta to it, can trap on a corrupt co64/tfra entry.
+            guard value <= UInt64(bytes.count) else { return nil }
+            let original = Int(value)
+            let result = original >= replaceEnd ? original + delta : original
+            guard result >= 0, result <= out.count else { return nil }
+            return UInt64(result)
         }
 
         var offsetBoxes: [BoxRef] = []
@@ -138,11 +143,12 @@ public enum Mp4Tagger {
             guard count >= 0, p + count * width <= table.end else { return nil }
             for _ in 0..<count {
                 if width == 4 {
-                    let value = shifted(UInt64(readU32(bytes, p)))
-                    guard value <= UInt64(UInt32.max) else { return nil }
+                    guard let value = shifted(UInt64(readU32(bytes, p))),
+                          value <= UInt64(UInt32.max) else { return nil }
                     writeU32(&out, moved(p), UInt32(value))
                 } else {
-                    writeU64(&out, moved(p), shifted(readU64(bytes, p)))
+                    guard let value = shifted(readU64(bytes, p)) else { return nil }
+                    writeU64(&out, moved(p), value)
                 }
                 p += width
             }
@@ -158,7 +164,8 @@ public enum Mp4Tagger {
                         // base-data-offset-present: a 64-bit absolute offset after track_ID.
                         let field = tfhd.contentOffset + 8
                         if flags & 0x1 != 0, field + 8 <= tfhd.end {
-                            writeU64(&out, moved(field), shifted(readU64(bytes, field)))
+                            guard let value = shifted(readU64(bytes, field)) else { return nil }
+                            writeU64(&out, moved(field), value)
                         }
                     }
                 }
@@ -180,7 +187,7 @@ public enum Mp4Tagger {
         _ box: BoxRef,
         into out: inout [UInt8],
         moved: (Int) -> Int,
-        shifted: (UInt64) -> UInt64
+        shifted: (UInt64) -> UInt64?
     ) -> Bool {
         let start = box.contentOffset
         guard start + 16 <= box.end else { return false }
@@ -197,10 +204,11 @@ public enum Mp4Tagger {
         for _ in 0..<count {
             let offsetAt = p + (wide ? 8 : 4)
             if wide {
-                writeU64(&out, moved(offsetAt), shifted(readU64(bytes, offsetAt)))
+                guard let value = shifted(readU64(bytes, offsetAt)) else { return false }
+                writeU64(&out, moved(offsetAt), value)
             } else {
-                let value = shifted(UInt64(readU32(bytes, offsetAt)))
-                guard value <= UInt64(UInt32.max) else { return false }
+                guard let value = shifted(UInt64(readU32(bytes, offsetAt))),
+                      value <= UInt64(UInt32.max) else { return false }
                 writeU32(&out, moved(offsetAt), UInt32(value))
             }
             p += entry
