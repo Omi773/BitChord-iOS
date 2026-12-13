@@ -173,6 +173,7 @@ final class DownloadNamingTests: XCTestCase {
         let escape = store.tracksDirectory.appending(path: "escape")
         try FileManager.default.createSymbolicLink(at: escape, withDestinationURL: outside)
         XCTAssertFalse(store.exists(relativePath: "Tracks/escape"))
+        XCTAssertNil(store.existing(name: "escape"))
         XCTAssertEqual(store.size(relativePath: "Tracks/escape"), 0)
     }
 
