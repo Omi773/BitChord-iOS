@@ -14,6 +14,51 @@ final class ResourceLoaderPlaybackTests: XCTestCase {
         return try Data(contentsOf: url)
     }
 
+    func testRequestedRangeClampsLargeLengthsWithoutOverflow() {
+        XCTAssertEqual(
+            AudioCacheResourceLoader.requestedRange(
+                offset: 10,
+                requestedLength: Int.max,
+                requestsAllDataToEnd: false,
+                resourceLength: 100
+            ),
+            10..<100
+        )
+    }
+
+    func testRequestedRangeRejectsOffsetsAtOrBeyondResourceEnd() {
+        XCTAssertNil(AudioCacheResourceLoader.requestedRange(
+            offset: Int64.max,
+            requestedLength: Int.max,
+            requestsAllDataToEnd: false,
+            resourceLength: Int64.max
+        ))
+        XCTAssertNil(AudioCacheResourceLoader.requestedRange(
+            offset: 100,
+            requestedLength: 1,
+            requestsAllDataToEnd: true,
+            resourceLength: 100
+        ))
+    }
+
+    func testRequestedRangeHandlesNegativeAndEmptyRequests() {
+        XCTAssertEqual(
+            AudioCacheResourceLoader.requestedRange(
+                offset: -10,
+                requestedLength: 20,
+                requestsAllDataToEnd: false,
+                resourceLength: 100
+            ),
+            0..<20
+        )
+        XCTAssertNil(AudioCacheResourceLoader.requestedRange(
+            offset: 10,
+            requestedLength: 0,
+            requestsAllDataToEnd: false,
+            resourceLength: 100
+        ))
+    }
+
     func testM4AOpensThroughTheLoaderAndReopensOffline() async throws {
         let body = try tone("tone.m4a", seconds: 20)
         let server = RangeServer()
