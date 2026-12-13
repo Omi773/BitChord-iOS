@@ -153,6 +153,16 @@ final class DownloadNamingTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: second.partURL.path(percentEncoded: false)))
     }
 
+    func testPendingDownloadsRejectPathTraversalNamesAndTokens() throws {
+        let store = DownloadStore(root: try makeTemporaryDirectory())
+        for name in ["../outside.m4a", "../../outside.m4a", "/tmp/outside.m4a", "folder\\\\track.m4a", ""] {
+            XCTAssertThrowsError(try store.begin(name: name), "Accepted unsafe name: \\(name)")
+        }
+        XCTAssertThrowsError(try store.begin(name: "safe.m4a", token: "../escape"))
+        XCTAssertThrowsError(try store.begin(name: "safe.m4a", token: "folder/escape"))
+        XCTAssertNoThrow(try store.begin(name: "safe.m4a", token: "job-123").abort())
+    }
+
     func testResumingKeepsExactlyTheCheckpointedBytes() throws {
         let store = DownloadStore(root: try makeTemporaryDirectory())
         let first = try store.begin(name: "X.m4a", token: "j")
