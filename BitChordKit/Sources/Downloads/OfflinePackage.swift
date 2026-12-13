@@ -11,6 +11,11 @@ struct OfflinePackageError: Error, Equatable, CustomStringConvertible {
     var description: String { message }
 }
 
+enum OfflinePackageLimits {
+    static let maxManifestBytes = 4 * 1024 * 1024
+    static let maxSegments = 50_000
+}
+
 /// An offline copy of an MPEG-DASH audio manifest.
 ///
 /// ### Why DASH exists here at all
@@ -60,6 +65,9 @@ enum OfflineDash {
     /// single-audio-representation, `SegmentTemplate` manifests the source modules actually serve,
     /// and refuses everything else instead of guessing.
     static func parse(_ manifest: String) throws -> Plan {
+        guard manifest.utf8.count <= OfflinePackageLimits.maxManifestBytes else {
+            throw OfflinePackageError("DASH manifest is too large")
+        }
         if manifest.range(of: "<ContentProtection", options: .caseInsensitive) != nil {
             throw OfflinePackageError("Encrypted DASH cannot be saved")
         }
@@ -84,8 +92,14 @@ enum OfflineDash {
         guard mediaTemplate.contains("$Number$") else {
             throw OfflinePackageError("Unsupported DASH media template")
         }
-        let timescale = attr("timescale").flatMap(Double.init).flatMap { $0 > 0 ? $0 : nil } ?? 1
+        let timescale = attr("timescale").flatMap(Double.init) ?? 1
+        guard timescale.isFinite, timescale > 0 else {
+            throw OfflinePackageError("DASH manifest has an invalid timescale")
+        }
         let startNumber = attr("startNumber").flatMap { Int($0) } ?? 1
+        guard startNumber >= 0 else {
+            throw OfflinePackageError("DASH manifest has an invalid start number")
+        }
 
         // A SegmentTimeline states each segment's real length, including the short final one.
         var ticks: [Int64] = []
@@ -94,11 +108,17 @@ enum OfflineDash {
             for entry in matches(#"<S\b([^>]*)/?>"#, in: timeline, options: .caseInsensitive) {
                 let body = entry[1]
                 func of(_ name: String) -> String? { firstGroup(#"\b"# + name + #"\s*=\s*"([^"]*)""#, in: body) }
-                guard let d = of("d").flatMap({ Int64($0) }) else { continue }
-                // `r` is how many times the entry *repeats*, so r="56" is 57 segments. Reading it as
-                // a count drops one segment and truncates every download by a few seconds.
+                guard let d = of("d").flatMap({ Int64($0) }), d > 0 else {
+                    throw OfflinePackageError("DASH manifest has an invalid segment duration")
+                }
+                // `r` is how many times the entry *repeats*, so r="56" is 57 segments.
                 let repeats = of("r").flatMap { Int($0) } ?? 0
-                ticks += Array(repeating: d, count: max(repeats, 0) + 1)
+                let (entryCount, overflow) = repeats.addingReportingOverflow(1)
+                guard repeats >= 0, !overflow,
+                      entryCount <= OfflinePackageLimits.maxSegments - ticks.count else {
+                    throw OfflinePackageError("DASH manifest has too many segments")
+                }
+                ticks.append(contentsOf: repeatElement(d, count: entryCount))
             }
         }
         if ticks.isEmpty {
@@ -110,15 +130,31 @@ enum OfflineDash {
             guard let total = firstGroup(#"mediaPresentationDuration\s*=\s*"([^"]*)""#, in: manifest).flatMap(isoSeconds) else {
                 throw OfflinePackageError("DASH manifest states no duration")
             }
-            let count = max(1, Int((total / (Double(d) / timescale)).rounded(.up)))
-            ticks = Array(repeating: d, count: count)
+            let segmentDuration = Double(d) / timescale
+            let countValue = (total / segmentDuration).rounded(.up)
+            guard segmentDuration.isFinite, segmentDuration > 0,
+                  countValue.isFinite, countValue >= 1,
+                  countValue <= Double(OfflinePackageLimits.maxSegments) else {
+                throw OfflinePackageError("DASH manifest has too many segments")
+            }
+            ticks = Array(repeating: d, count: Int(countValue))
         }
 
-        let media = ticks.indices.map { at in
-            mediaTemplate.replacingOccurrences(of: "$Number$", with: String(startNumber + at))
+        guard !ticks.isEmpty, ticks.count <= OfflinePackageLimits.maxSegments else {
+            throw OfflinePackageError("DASH manifest has no segments")
         }
-        guard !media.isEmpty else { throw OfflinePackageError("DASH manifest has no segments") }
-        return Plan(initialization: initialization, media: media, seconds: ticks.map { Double($0) / timescale })
+        var media: [String] = []
+        media.reserveCapacity(ticks.count)
+        for at in ticks.indices {
+            let (number, overflow) = startNumber.addingReportingOverflow(at)
+            guard !overflow else { throw OfflinePackageError("DASH segment number overflows") }
+            media.append(mediaTemplate.replacingOccurrences(of: "$Number$", with: String(number)))
+        }
+        let seconds = ticks.map { Double($0) / timescale }
+        guard seconds.allSatisfy({ $0.isFinite && $0 > 0 }) else {
+            throw OfflinePackageError("DASH manifest has invalid segment durations")
+        }
+        return Plan(initialization: initialization, media: media, seconds: seconds)
     }
 
     /// The five entities an MPD's URLs can arrive escaped with — `&amp;` being the one that always does.
@@ -140,7 +176,7 @@ enum OfflineDash {
         let m = Double(match[2]) ?? 0
         let s = Double(match[3]) ?? 0
         let seconds = h * 3600 + m * 60 + s
-        return seconds > 0 ? seconds : nil
+        return seconds.isFinite && seconds > 0 ? seconds : nil
     }
 }
 
@@ -163,6 +199,9 @@ enum OfflineHls {
     }
 
     static func parse(_ playlist: String, base: URL) throws -> Parsed {
+        guard playlist.utf8.count <= OfflinePackageLimits.maxManifestBytes else {
+            throw OfflinePackageError("HLS playlist is too large")
+        }
         guard playlist.hasPrefix("#EXTM3U") else { throw OfflinePackageError("Invalid HLS playlist") }
         if playlist.contains("#EXT-X-KEY:") && !playlist.contains("METHOD=NONE") {
             throw OfflinePackageError("Encrypted HLS cannot be saved")
@@ -183,6 +222,9 @@ enum OfflineHls {
         }
 
         var references = lines.filter { !$0.isEmpty && !$0.hasPrefix("#") }
+        guard references.count <= OfflinePackageLimits.maxSegments else {
+            throw OfflinePackageError("HLS playlist has too many fragments")
+        }
         guard let map = firstGroup(#"#EXT-X-MAP:.*URI="([^"]+)""#, in: playlist) else {
             if references.isEmpty { throw OfflinePackageError("HLS playlist has no fragments") }
             throw OfflinePackageError("This stream's format can't be saved on this device")
@@ -191,6 +233,9 @@ enum OfflineHls {
         var seen = Set<String>()
         let unique = references.filter { seen.insert($0).inserted }
         guard unique.count > 1 else { throw OfflinePackageError("HLS playlist has no fragments") }
+        guard unique.count <= OfflinePackageLimits.maxSegments else {
+            throw OfflinePackageError("HLS playlist has too many fragments")
+        }
         return .segments(try unique.map { remote in
             guard let url = URL(string: remote, relativeTo: base)?.absoluteURL else {
                 throw OfflinePackageError("Invalid HLS fragment")
