@@ -393,7 +393,7 @@ public final class AudioPlayerEngine {
 
     /// Moves the playhead. Drops any crossfade in flight.
     public func seek(to time: TimeInterval) {
-        guard currentItem != nil else { return }
+        guard currentItem != nil, time.isFinite else { return }
         crossfade.onSeek()
         endLiveSkip()
         shortEnd = nil
