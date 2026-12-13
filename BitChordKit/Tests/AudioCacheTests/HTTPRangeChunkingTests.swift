@@ -36,7 +36,7 @@ final class HTTPRangeChunkingTests: XCTestCase {
 
     func testNonPositiveClenIsNotTreatedAsADeclaredLength() {
         for value in ["0", "-1", "-9223372036854775808"] {
-            let url = URL(string: "https://example.com/a.m4a?clen=\\(value)")!
+            let url = URL(string: "https://example.com/a.m4a?clen=\(value)")!
             XCTAssertNil(HTTPAudioSource.declaredLength(of: url), value)
         }
     }
