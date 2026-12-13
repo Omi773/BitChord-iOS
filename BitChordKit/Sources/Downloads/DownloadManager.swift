@@ -112,8 +112,12 @@ public final class DownloadManager {
                     lyricsTimeout: Double = 30) {
             self.workers = max(1, workers)
             self.chunkBytes = max(1, chunkBytes)
-            self.retryDelays = retryDelays
-            self.lyricsTimeout = lyricsTimeout
+            self.retryDelays = retryDelays.map {
+                $0.isFinite ? min(max($0, 0), 60) : 1
+            }
+            self.lyricsTimeout = lyricsTimeout.isFinite
+                ? min(max(lyricsTimeout, 0), 120)
+                : 30
         }
     }
 
