@@ -227,6 +227,23 @@ final class AudioCacheResourceLoader: NSObject, AVAssetResourceLoaderDelegate, @
         }
     }
 
+    /// Clamps an AVFoundation byte request without overflowing when its offset and length
+    /// are both large (the request can be supplied by a custom asset client).
+    static func requestedRange(
+        offset: Int64,
+        requestedLength: Int,
+        requestsAllDataToEnd: Bool,
+        resourceLength: Int64
+    ) -> Range<Int64>? {
+        guard resourceLength > 0 else { return nil }
+        let start = max(0, offset)
+        guard start < resourceLength else { return nil }
+        if requestsAllDataToEnd { return start..<resourceLength }
+        let count = min(Int64(max(0, requestedLength)), resourceLength - start)
+        guard count > 0 else { return nil }
+        return start..<(start + count)
+    }
+
     /// Errors that say the network is (for now) not there, as opposed to a server's answer.
     static func isTransientNetworkError(_ error: Error) -> Bool {
         guard let error = error as? URLError else { return false }
@@ -326,11 +343,12 @@ private final class LoadingRequest: @unchecked Sendable {
     /// The byte range the data request wants, clamped to the resource; nil without a data request.
     func dataRange(length: Int64) -> Range<Int64>? {
         guard let dataRequest = request.dataRequest else { return nil }
-        let start = max(0, dataRequest.requestedOffset)
-        let end = dataRequest.requestsAllDataToEndOfResource
-            ? length
-            : min(length, start + Int64(dataRequest.requestedLength))
-        return start < end ? start..<end : nil
+        return AudioCacheResourceLoader.requestedRange(
+            offset: dataRequest.requestedOffset,
+            requestedLength: dataRequest.requestedLength,
+            requestsAllDataToEnd: dataRequest.requestsAllDataToEndOfResource,
+            resourceLength: length
+        )
     }
 
     func answer(_ info: AudioContentInfo, entireLengthAvailable: Bool) {
