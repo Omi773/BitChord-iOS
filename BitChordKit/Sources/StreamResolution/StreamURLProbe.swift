@@ -60,7 +60,6 @@ struct StreamURLProbe: Sendable {
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         request.setValue("bytes=\(range.lowerBound)-\(range.upperBound)", forHTTPHeaderField: "Range")
         let session = self.session
-        let timeout = self.timeout
 
         return await withTaskGroup(of: Verdict?.self) { group in
             group.addTask { await Self.read(request, session: session) }
