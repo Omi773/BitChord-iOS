@@ -45,6 +45,7 @@ public struct DSPChannels {
             let only = buffers[0]
             let channels = Int(only.mNumberChannels)
             guard channels > 0, let data = only.mData,
+                  frameCount <= Int.max / channels / bytesPerSample,
                   Int(only.mDataByteSize) >= frameCount * channels * bytesPerSample else { return nil }
             self.channelCount = channels
             self.frameCount = frameCount
@@ -57,6 +58,7 @@ public struct DSPChannels {
         while index < buffers.count {
             let buffer = buffers[index]
             guard buffer.mNumberChannels == 1, buffer.mData != nil,
+                  frameCount <= Int.max / bytesPerSample,
                   Int(buffer.mDataByteSize) >= frameCount * bytesPerSample else { return nil }
             index += 1
         }
