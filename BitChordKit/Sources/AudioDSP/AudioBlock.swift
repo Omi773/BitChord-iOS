@@ -25,7 +25,8 @@ public final class AudioBlock {
 
     public init(channelCount: Int = AudioBlock.defaultChannels,
                 capacityFrames: Int = AudioBlock.defaultCapacityFrames) {
-        precondition(channelCount > 0, "channelCount must be positive: \(channelCount)")
+        precondition(channelCount > 0 && channelCount <= DSPLimits.maximumChannelCount,
+                     "channelCount must be between 1 and \(DSPLimits.maximumChannelCount)")
         precondition(capacityFrames > 0, "capacityFrames must be positive: \(capacityFrames)")
         precondition(capacityFrames <= Int.max / channelCount,
                      "AudioBlock sample capacity overflows Int")
