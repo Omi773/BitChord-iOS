@@ -508,25 +508,38 @@ struct Downloader: Sendable {
         return out
     }
 
-    private func text(_ url: URL, headers: [String: String], what: String) async throws -> String {
-        if let local = localPlaylist?(url) { return local }
+    priv    func text(_ url: URL, headers: [String: String], what: String) async throws -> String {
+        if let local = localPlaylist?(url) {
+            guard local.utf8.count <= OfflinePackageLimits.maxManifestBytes else {
+                throw OfflinePackageError("\(what) is too large")
+            }
+            return local
+        }
         // Nothing but http(s) can be fetched: said plainly rather than as URLSession's -1002.
         guard ["http", "https"].contains(url.scheme?.lowercased()) else {
             throw OfflinePackageError("This stream's playlist can't be read on this device — try again")
         }
         var request = URLRequest(url: url)
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
-        let (data, response) = try await http.data(for: request)
+        let (bytes, response) = try await http.bytes(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else { throw OfflinePackageError("\(what) failed (HTTP \(status))") }
+        let expectedLength = response.expectedContentLength
+        guard expectedLength < 0 || expectedLength <= Int64(OfflinePackageLimits.maxManifestBytes) else {
+            throw OfflinePackageError("\(what) is too large")
+        }
+        var data = Data()
+        if expectedLength > 0 { data.reserveCapacity(Int(expectedLength)) }
+        for try await byte in bytes {
+            guard data.count < OfflinePackageLimits.maxManifestBytes else {
+                throw OfflinePackageError("\(what) is too large")
+            }
+            data.append(byte)
+        }
         guard !data.isEmpty else { throw OfflinePackageError("Empty \(what)") }
         return String(decoding: data, as: UTF8.self)
     }
 
-    // MARK: One request, with the waits it deserves
-
-    /// One transfer, retried after transient network failures, and held (not counted as a failure)
-    /// while the Wi-Fi-only policy keeps it off the current connection.
     private func transfer(
         _ base: URLRequest,
         key: String,
