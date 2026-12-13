@@ -123,7 +123,7 @@ public struct DownloadStore: Sendable {
             stem = "\(artist) - \(title)"
         }
         if stem.isEmpty { stem = song.videoId }
-        let trimmed = String(stem.prefix(maxStemCharacters)).trimmingTrailingWhitespace()
+        let trimmed = Self.truncatedStem(stem)
         return "\(trimmed).\(ext)"
     }
 
@@ -137,7 +137,20 @@ public struct DownloadStore: Sendable {
     }
 
     /// Long enough for anything real, short of the 255-byte filename ceiling.
-    static let maxStemCharacters = 120
+    /// Leaves room for the dot and the longest supported extension under the 255-byte filename limit.
+    static let maxStemBytes = 240
+
+    static func truncatedStem(_ value: String) -> String {
+        var result = ""
+        var byteCount = 0
+        for character in value {
+            let count = String(character).utf8.count
+            guard byteCount + count <= maxStemBytes else { break }
+            result.append(character)
+            byteCount += count
+        }
+        return result.trimmingTrailingWhitespace()
+    }
 
     /// What a file of some codec is called and what it is declared as.
     public struct Storable: Hashable, Sendable {
@@ -283,7 +296,7 @@ public struct DownloadStore: Sendable {
         try prepare()
         let cleaned = Self.sanitise((originalName as NSString).deletingPathExtension)
         let ext = (originalName as NSString).pathExtension.lowercased()
-        let stem = cleaned.isEmpty ? "Track" : String(cleaned.prefix(Self.maxStemCharacters))
+        let stem = cleaned.isEmpty ? "Track" : Self.truncatedStem(cleaned)
         var candidate = importedDirectory.appending(path: ext.isEmpty ? stem : "\(stem).\(ext)", directoryHint: .notDirectory)
         var counter = 2
         while FileManager.default.fileExists(atPath: candidate.path(percentEncoded: false)) {
