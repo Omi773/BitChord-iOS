@@ -184,7 +184,8 @@ public final class EqualizerProcessor: FloatAudioProcessor, @unchecked Sendable 
     public func configure(sampleRate: Double, channelCount: Int) {
         let rs = render
         let validFormat = sampleRate.isFinite && sampleRate > 0 && sampleRate <= 768_000 &&
-            channelCount > 0 && channelCount <= Int.max / (EqualizerLayout.slotCount * 2)
+            channelCount > 0 && channelCount <= DSPLimits.maximumChannelCount &&
+            channelCount <= Int.max / (EqualizerLayout.slotCount * 2)
         let configuredChannelCount = validFormat ? channelCount : 0
         rs.pointee.sampleRate = validFormat ? Float(sampleRate) : 0
         rs.pointee.channelCount = configuredChannelCount
