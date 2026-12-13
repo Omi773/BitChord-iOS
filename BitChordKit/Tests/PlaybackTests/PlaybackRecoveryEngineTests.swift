@@ -3,6 +3,37 @@ import BitChordCore
 import XCTest
 @testable import Playback
 
+private actor RecoveryRaceGate {
+    private var started = false
+    private var startedWaiter: CheckedContinuation<Void, Never>?
+    private var releaseWaiter: CheckedContinuation<PlayableItem.Source?, Never>?
+
+    func waitForRelease() async -> PlayableItem.Source? {
+        started = true
+        startedWaiter?.resume()
+        startedWaiter = nil
+        return await withCheckedContinuation { releaseWaiter = $0 }
+    }
+
+    func waitUntilStarted() async {
+        if started { return }
+        await withCheckedContinuation { startedWaiter = $0 }
+    }
+
+    func release(_ source: PlayableItem.Source) {
+        releaseWaiter?.resume(returning: source)
+        releaseWaiter = nil
+    }
+}
+
+private actor RecoveryCallCounter {
+    private var value = 0
+    func next() -> Int {
+        value += 1
+        return value
+    }
+}
+
 /// Error recovery on the engine: a failed item is retried at its position through the injected
 /// re-resolve closure, a permanently unplayable one is skipped, a vanished download is streamed.
 @MainActor
@@ -42,6 +73,36 @@ final class PlaybackRecoveryEngineTests: EngineTestCase {
 
     /// A failure that was the connection's is told apart from one that was the file's, so the app
     /// keeps the copies on disk in full.
+    func testLateRecoveryCannotReplaceAUserRestartOfTheSameQueueItem() async throws {
+        let stale = try ToneFile.tone(3, in: directory, name: "recover-stale")
+        let fresh = try ToneFile.tone(3, in: directory, name: "recover-fresh")
+        let item = PlayableItem(id: "recover-race", title: "R", artist: "A",
+                                source: .asset { throw URLError(.networkConnectionLost) })
+        let h = harness(queue: [item])
+        let gate = RecoveryRaceGate()
+        let calls = RecoveryCallCounter()
+        h.engine.sourceRecovery = { _, _ in
+            if await calls.next() == 1 { return await gate.waitForRelease() }
+            return .file(fresh)
+        }
+
+        h.engine.load(item, playWhenReady: true)
+        await gate.waitUntilStarted()
+        h.engine.load(item, playWhenReady: true)
+        await waitUntil("the replacement recovery to play") {
+            guard h.engine.isPlaying, let current = h.engine.currentItem,
+                  case .file(let url) = current.source else { return false }
+            return url == fresh
+        }
+
+        await gate.release(.file(stale))
+        try await Task.sleep(for: .milliseconds(300))
+        guard case .file(let currentURL)? = h.engine.currentItem?.source else {
+            return XCTFail("expected the fresh recovery source to remain current")
+        }
+        XCTAssertEqual(currentURL, fresh)
+    }
+
     func testARetryAfterANetworkFaultSaysSo() async throws {
         let good = try ToneFile.tone(4, in: directory, name: "recover-network")
         let item = PlayableItem(id: "network", title: "N", artist: "A", source: .asset { throw URLError(.networkConnectionLost) })
