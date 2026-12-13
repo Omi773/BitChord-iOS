@@ -96,7 +96,7 @@ struct Downloader: Sendable {
               requestedStart < total, requestedLength <= total - requestedStart,
               bodyBytes > 0 else { return false }
         guard let contentRange else { return false }
-        let fields = contentRange.split(whereSeparator: \\.isWhitespace)
+        let fields = contentRange.split(whereSeparator: \.isWhitespace)
         guard fields.count == 2, fields[0].lowercased() == "bytes" else { return false }
         let rangeAndTotal = fields[1].split(separator: "/", omittingEmptySubsequences: false)
         guard rangeAndTotal.count == 2,
