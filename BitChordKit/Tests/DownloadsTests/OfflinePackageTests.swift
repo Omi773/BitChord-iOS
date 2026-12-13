@@ -139,6 +139,12 @@ final class OfflineHlsPlaylistTests: XCTestCase {
         XCTAssertEqual(try OfflineHls.parse(master, base: base), .variant(URL(string: "https://other.example/high/media.m3u8")!))
     }
 
+    func testHLSPlaylistCannotExpandAnUnboundedSegmentList() {
+        let segments = (0...OfflinePackageLimits.maxSegments).map { "seg-\\($0).m4s" }
+        let playlist = "#EXTM3U\\n#EXT-X-MAP:URI=\\\"init.mp4\\\"\\n" + segments.joined(separator: "\\n")
+        XCTAssertThrowsError(try OfflineHls.parse(playlist, base: base))
+    }
+
     func testPlaylistsThatCantBeSavedAreRefusedWithASentence() {
         func refusal(_ text: String) -> String? {
             do {
