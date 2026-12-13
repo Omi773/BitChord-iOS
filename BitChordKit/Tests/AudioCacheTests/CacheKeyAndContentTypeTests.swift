@@ -52,6 +52,29 @@ final class CacheKeyAndContentTypeTests: XCTestCase {
         XCTAssertTrue(data.isEmpty)
     }
 
+    func testFileAudioSourceRejectsNegativeOffsetsWithoutTrapping() async throws {
+        let directory = try makeTemporaryDirectory()
+        let file = directory.appending(path: "sample.bin")
+        let expected = Data([1, 2, 3, 4])
+        try expected.write(to: file)
+        let source = FileAudioSource(url: file)
+
+        let data = try await source.read(-1..<2)
+
+        XCTAssertTrue(data.isEmpty)
+    }
+
+    func testFileAudioSourceReturnsEmptyForAnEmptyRange() async throws {
+        let directory = try makeTemporaryDirectory()
+        let file = directory.appending(path: "sample.bin")
+        try Data([1, 2, 3, 4]).write(to: file)
+        let source = FileAudioSource(url: file)
+
+        let data = try await source.read(2..<2)
+
+        XCTAssertTrue(data.isEmpty)
+    }
+
     // MARK: Content types
 
     func testMIMETypesMapToTheUTIsAVFoundationWants() {
