@@ -13,7 +13,9 @@ struct OfflinePackageError: Error, Equatable, CustomStringConvertible {
 
 enum OfflinePackageLimits {
     static let maxManifestBytes = 4 * 1024 * 1024
+    /// Includes the initialization segment; media lists may therefore contain one fewer item.
     static let maxSegments = 50_000
+    static let maxMediaSegments = maxSegments - 1
     static let maxSegmentBytes = 32 * 1024 * 1024
 }
 
@@ -134,7 +136,7 @@ enum OfflineDash {
                 }
                 let (entryCount, overflow) = repeats.addingReportingOverflow(1)
                 guard repeats >= 0, !overflow,
-                      entryCount <= OfflinePackageLimits.maxSegments - ticks.count else {
+                      entryCount <= OfflinePackageLimits.maxMediaSegments - ticks.count else {
                     throw OfflinePackageError("DASH manifest has too many segments")
                 }
                 ticks.append(contentsOf: repeatElement(d, count: entryCount))
@@ -153,13 +155,13 @@ enum OfflineDash {
             let countValue = (total / segmentDuration).rounded(.up)
             guard segmentDuration.isFinite, segmentDuration > 0,
                   countValue.isFinite, countValue >= 1,
-                  countValue <= Double(OfflinePackageLimits.maxSegments) else {
+                  countValue <= Double(OfflinePackageLimits.maxMediaSegments) else {
                 throw OfflinePackageError("DASH manifest has too many segments")
             }
             ticks = Array(repeating: d, count: Int(countValue))
         }
 
-        guard !ticks.isEmpty, ticks.count <= OfflinePackageLimits.maxSegments else {
+        guard !ticks.isEmpty, ticks.count <= OfflinePackageLimits.maxMediaSegments else {
             throw OfflinePackageError("DASH manifest has no segments")
         }
         var media: [String] = []
@@ -265,7 +267,7 @@ enum OfflineHls {
         }
 
         var references = lines.filter { !$0.isEmpty && !$0.hasPrefix("#") }
-        guard references.count <= OfflinePackageLimits.maxSegments else {
+        guard references.count <= OfflinePackageLimits.maxMediaSegments else {
             throw OfflinePackageError("HLS playlist has too many fragments")
         }
         guard let map = firstGroup(#"#EXT-X-MAP:.*URI="([^"]+)""#, in: playlist) else {
@@ -276,7 +278,7 @@ enum OfflineHls {
         var seen = Set<String>()
         let unique = references.filter { seen.insert($0).inserted }
         guard !unique.isEmpty else { throw OfflinePackageError("HLS playlist has no fragments") }
-        guard unique.count <= OfflinePackageLimits.maxSegments else {
+        guard unique.count <= OfflinePackageLimits.maxMediaSegments else {
             throw OfflinePackageError("HLS playlist has too many fragments")
         }
         return .segments(try unique.map { remote in
