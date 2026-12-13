@@ -220,6 +220,11 @@ public final class HTTPAudioSource: AudioRangeDataSource, @unchecked Sendable {
     /// therefore never opens a request it would cancel straight away, and one that stops
     /// mid-range cancels that request.
     public func stream(_ range: Range<Int64>) -> AsyncThrowingStream<Data, Error> {
+        guard range.lowerBound >= 0 else {
+            return AsyncThrowingStream { continuation in
+                continuation.finish(throwing: AudioCacheError.badResponse("negative audio byte range"))
+            }
+        }
         let reader = RangeReader(source: self, range: range, usesPrimed: true)
         return AsyncThrowingStream(unfolding: { try await reader.next() })
     }
