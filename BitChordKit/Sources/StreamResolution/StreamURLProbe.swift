@@ -86,7 +86,7 @@ struct StreamURLProbe: Sendable {
             if !(200...299).contains(code) && code != 416 { return .unreachable }
             // A refusal dressed as a success: an error page, or the consent/captcha
             // interstitial, rather than audio.
-            let type = http.value(forHTTPHeaderField: "Content-Type") ?? ""
+            let type = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
             if !type.hasPrefix("audio/") { return .refused }
             // Headers can arrive long before a body that never does. Insisting on the bytes is
             // the point: a trickle that yields its first byte and stalls is a failure too.
