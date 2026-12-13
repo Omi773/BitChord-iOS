@@ -13,6 +13,24 @@ final class SilenceDetectionTests: XCTestCase {
     private let rate = 8_000
     private var sampleRate: Double { Double(rate) }
 
+    func testInvalidSampleRatesAndChannelCountsDisableTheDetectorSafely() {
+        for sampleRate in [Double.nan, .infinity, -.infinity, 0, 768_001, Double.greatestFiniteMagnitude] {
+            let detector = SilenceDetector()
+            detector.isEnabled = true
+            detector.configure(sampleRate: sampleRate, channelCount: 2)
+            let block = AudioBlock(channelCount: 2, capacityFrames: 16)
+            block.reset(16)
+            detector.process(block.channels)
+            XCTAssertEqual(detector.phase, .sound)
+            XCTAssertTrue(detector.drainEvents().isEmpty)
+        }
+
+        let detector = SilenceDetector()
+        detector.isEnabled = true
+        detector.configure(sampleRate: sampleRate, channelCount: 0)
+        XCTAssertEqual(detector.phase, .sound)
+    }
+
     // ---- What gets shortened ----------------------------------------------------
 
     func testSilenceShorterThanTheMinimumIsLeftAlone() {
