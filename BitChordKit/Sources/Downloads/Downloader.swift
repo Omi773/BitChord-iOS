@@ -111,7 +111,9 @@ struct Downloader: Sendable {
               let start = Int64(bounds[0]), let end = Int64(bounds[1]),
               start == requestedStart, end >= start, end < total,
               end - start < requestedLength else { return false }
-        return bodyBytes == end - start + 1
+        // A transport may hand back a body that ended early. It is safe to append
+        // that prefix and request again from the actual byte count, but never extra bytes.
+        return bodyBytes <= end - start + 1
     }
 
     static func isValidPackageCheckpoint(written: Int64, nextSegment: Int, segmentCount: Int) -> Bool {
