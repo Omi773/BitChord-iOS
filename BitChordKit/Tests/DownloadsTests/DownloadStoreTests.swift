@@ -91,6 +91,10 @@ final class DownloadNamingTests: XCTestCase {
         XCTAssertLessThanOrEqual(name.utf8.count, 255)
         XCTAssertTrue(name.hasSuffix(".flac"))
         XCTAssertFalse(name.contains("\u{FFFD}"))
+
+        let store = DownloadStore(root: try makeTemporaryDirectory())
+        let imported = try store.importDestination(for: "\(title).flac")
+        XCTAssertLessThanOrEqual(imported.lastPathComponent.utf8.count, 255)
     }
 
     func testPathsAreRecordedRelativeToTheStoreRoot() throws {
