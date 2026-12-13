@@ -255,7 +255,8 @@ public final class SilenceDetector: FloatAudioProcessor, @unchecked Sendable {
         let rs = render
         guard sampleRate.isFinite, sampleRate >= 1,
               sampleRate <= 768_000,
-              channelCount > 0, channelCount <= Int.max / 4 else {
+              channelCount > 0, channelCount <= DSPLimits.maximumChannelCount,
+              channelCount <= Int.max / 4 else {
             rs.pointee.sampleRate = 0
             rs.pointee.channelCount = 0
             rs.pointee.bytesPerFrame = 0
