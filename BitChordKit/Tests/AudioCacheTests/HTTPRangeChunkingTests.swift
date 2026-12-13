@@ -59,7 +59,13 @@ final class HTTPRangeChunkingTests: XCTestCase {
         XCTAssertNil(HTTPAudioSource.parseContentRange("bytes 100-199/*")?.total)
         XCTAssertEqual(HTTPAudioSource.parseContentRange("bytes 100-199/*")?.start, 100)
         XCTAssertNil(HTTPAudioSource.parseContentRange("items 1-2/3"))
+        XCTAssertNil(HTTPAudioSource.parseContentRange("bytesx 1-2/3"))
         XCTAssertNil(HTTPAudioSource.parseContentRange("bytes 5-2/10"))
+        XCTAssertNil(HTTPAudioSource.parseContentRange("bytes -1-2/10"))
+        XCTAssertNil(HTTPAudioSource.parseContentRange("bytes 1-2/-1"))
+        XCTAssertNil(HTTPAudioSource.parseContentRange("bytes 1-2/2"), "the total must be greater than the inclusive end")
+        XCTAssertNil(HTTPAudioSource.parseContentRange("bytes 1-2/1"))
+        XCTAssertNil(HTTPAudioSource.parseContentRange("bytes 1-2/10/extra"))
     }
 
     // Chunking against a stub.
