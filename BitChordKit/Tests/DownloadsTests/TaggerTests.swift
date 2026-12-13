@@ -51,6 +51,25 @@ private func fakeMp4(mdatPayload: [UInt8], withUdta: [UInt8]? = nil) -> (bytes: 
 }
 
 final class ArtworkDownloadLimitTests: XCTestCase {
+    func testOversizedCachedArtworkIsSkippedAndRefetched() async throws {
+        let store = DownloadStore(root: try makeTemporaryDirectory())
+        try store.prepare()
+        let source = "https://covers.example.com/cached.jpg"
+        let sidecar = store.artworkDirectory.appending(path: MediaTagger.artworkFileName(source))
+        try Data(repeating: 0xFF, count: MediaTagger.maxArtworkBytes + 1).write(to: sidecar)
+
+        let stub = URLProtocolStub()
+        let image = TestImages.image(width: 24, height: 24, type: .jpeg)
+        stub.register(host: "covers.example.com") { _ in
+            .data(image, headers: ["Content-Type": "image/jpeg"])
+        }
+        let tagger = MediaTagger(store: store, http: stub.makeSession())
+
+        let artwork = await tagger.artwork(for: song("cached-cover", thumbnail: source))
+        XCTAssertNotNil(artwork)
+        XCTAssertEqual(stub.requests.count, 1, "oversized sidecar must not be loaded from disk")
+    }
+
     func testArtworkResponseLargerThanTheLimitIsRejected() async throws {
         let stub = URLProtocolStub()
         let store = DownloadStore(root: try makeTemporaryDirectory())
