@@ -27,6 +27,8 @@ public final class AudioBlock {
                 capacityFrames: Int = AudioBlock.defaultCapacityFrames) {
         precondition(channelCount > 0, "channelCount must be positive: \(channelCount)")
         precondition(capacityFrames > 0, "capacityFrames must be positive: \(capacityFrames)")
+        precondition(capacityFrames <= Int.max / channelCount,
+                     "AudioBlock sample capacity overflows Int")
         self.channelCount = channelCount
         self.capacityFrames = capacityFrames
         samples = .allocate(capacity: capacityFrames * channelCount)
@@ -73,13 +75,17 @@ public final class AudioBlock {
                      sourceStartFrame: Int = 0,
                      destStartFrame: Int = 0,
                      frames: Int? = nil) {
-        let frames = frames ?? source.frameCount - sourceStartFrame
         precondition(source.channelCount == channelCount,
                      "Channel count mismatch: source has \(source.channelCount), dest has \(channelCount)")
-        precondition(sourceStartFrame >= 0 && sourceStartFrame + frames <= source.frameCount,
-                     "Source range [\(sourceStartFrame), \(sourceStartFrame + frames)) out of bounds for source frameCount \(source.frameCount)")
-        precondition(destStartFrame >= 0 && destStartFrame + frames <= capacityFrames,
-                     "Dest range [\(destStartFrame), \(destStartFrame + frames)) out of bounds for capacity \(capacityFrames)")
+        precondition(sourceStartFrame >= 0 && sourceStartFrame <= source.frameCount,
+                     "Source start frame is out of bounds")
+        let frames = frames ?? (source.frameCount - sourceStartFrame)
+        precondition(frames >= 0 && frames <= source.frameCount - sourceStartFrame,
+                     "Source frame count is out of bounds")
+        precondition(destStartFrame >= 0 && destStartFrame <= capacityFrames,
+                     "Destination start frame is out of bounds")
+        precondition(frames <= capacityFrames - destStartFrame,
+                     "Destination frame count is out of bounds")
         guard frames > 0 else { return }
         (samples + destStartFrame * channelCount)
             .update(from: source.samples + sourceStartFrame * channelCount, count: frames * channelCount)
