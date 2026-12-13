@@ -12,7 +12,7 @@ BitChord for iOS is a port of [BitChord for Android](https://github.com/kushagra
 
 ## Branches and pull requests
 
-Pull requests target `main`.
+Pull requests target `main` in [Omi773/BitChord-iOS](https://github.com/Omi773/BitChord-iOS). The repository is maintained by [@Omi773](https://github.com/Omi773).
 
 - Fork the repository and create a branch with a descriptive name, for example `fix/lyrics-offset` or `docs/build-steps`.
 - Keep each pull request to one change. Do not mix refactors, reformatting or unrelated fixes into it.
