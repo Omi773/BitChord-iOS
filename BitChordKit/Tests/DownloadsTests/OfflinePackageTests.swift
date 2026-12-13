@@ -150,6 +150,29 @@ final class OfflinePackageFlattenTests: XCTestCase {
         XCTAssertThrowsError(try Downloader.flatten(Data(box("ftyp", 8)), isInitialization: true), "an init segment needs a moov")
     }
 
+    func testTruncatedMediaAndInitializationSegmentsAreRejected() {
+        func box(_ type: String, _ payload: [UInt8]) -> [UInt8] {
+            let size = payload.count + 8
+            return [UInt8(size >> 24), UInt8(size >> 16), UInt8(size >> 8), UInt8(size)]
+                + Array(type.utf8) + payload
+        }
+
+        let completeMoof = box("moof", [UInt8](repeating: 1, count: 16))
+        let truncatedMdat = [0, 0, 0, 40] + Array("mdat".utf8) + [1, 2, 3]
+        XCTAssertThrowsError(try Downloader.flatten(
+            Data(completeMoof + truncatedMdat), isInitialization: false
+        ))
+        XCTAssertThrowsError(try Downloader.flatten(
+            Data(box("ftyp", [UInt8](repeating: 0, count: 8))
+                 + box("moov", [UInt8](repeating: 0, count: 8)) + [1, 2, 3]),
+            isInitialization: true
+        ))
+        XCTAssertThrowsError(try Downloader.flatten(
+            Data(box("mdat", [UInt8](repeating: 1, count: 16))),
+            isInitialization: false
+        ))
+    }
+
     /// The whole DASH route through the queue: manifest, init + media segments, flattened, tagged,
     /// and played back by AVFoundation for the full length.
     @MainActor
