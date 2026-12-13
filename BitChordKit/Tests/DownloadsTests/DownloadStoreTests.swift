@@ -155,12 +155,13 @@ final class DownloadNamingTests: XCTestCase {
 
     func testPendingDownloadsRejectPathTraversalNamesAndTokens() throws {
         let store = DownloadStore(root: try makeTemporaryDirectory())
-        for name in ["../outside.m4a", "../../outside.m4a", "/tmp/outside.m4a", "folder\\\\track.m4a", ""] {
-            XCTAssertThrowsError(try store.begin(name: name), "Accepted unsafe name: \\(name)")
+        for name in ["../outside.m4a", "../../outside.m4a", "/tmp/outside.m4a", "folder\\track.m4a", ""] {
+            XCTAssertThrowsError(try store.begin(name: name), "Accepted unsafe name: \(name)")
         }
         XCTAssertThrowsError(try store.begin(name: "safe.m4a", token: "../escape"))
         XCTAssertThrowsError(try store.begin(name: "safe.m4a", token: "folder/escape"))
-        XCTAssertNoThrow(try store.begin(name: "safe.m4a", token: "job-123").abort())
+        let pending = try store.begin(name: "safe.m4a", token: "job-123")
+        pending.abort()
     }
 
     func testResumingKeepsExactlyTheCheckpointedBytes() throws {
