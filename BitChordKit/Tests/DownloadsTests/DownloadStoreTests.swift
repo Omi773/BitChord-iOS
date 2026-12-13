@@ -224,6 +224,19 @@ final class DownloadNamingTests: XCTestCase {
     }
 
     /// Re-fetchable folders are kept out of backups; imports, which can't be fetched again, are not.
+    func testPrepareRejectsSymlinkedStoreFolders() throws {
+        let outside = try makeTemporaryDirectory()
+        let folders = [DownloadStore.tracksFolder, DownloadStore.importedFolder,
+                       DownloadStore.artworkFolder, DownloadStore.stagingFolder]
+        for folder in folders {
+            let store = DownloadStore(root: try makeTemporaryDirectory())
+            let link = store.root.appending(path: folder, directoryHint: .isDirectory)
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outside)
+            XCTAssertThrowsError(try store.prepare(), "prepare accepted symlinked \(folder) folder")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: outside.path(percentEncoded: false)))
+        }
+    }
+
     func testBackupExclusionFollowsWhetherAFileCanBeFetchedAgain() throws {
         let store = DownloadStore(root: try makeTemporaryDirectory())
         try store.prepare()
