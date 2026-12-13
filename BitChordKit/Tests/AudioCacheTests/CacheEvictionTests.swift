@@ -135,6 +135,14 @@ final class CacheEvictionTests: XCTestCase {
         XCTAssertEqual(evicted.map(\.key.rawValue), ["a"])
     }
 
+    func testBlockAlignmentNearInt64LimitDoesNotOverflow() {
+        XCTAssertEqual(AudioCacheStore.alignedBlockStart(4_096, block: 4_096), 4_096)
+        XCTAssertEqual(AudioCacheStore.alignedBlockStart(4_097, block: 4_096), 8_192)
+        XCTAssertNil(AudioCacheStore.alignedBlockStart(Int64.max, block: 4_096))
+        XCTAssertNil(AudioCacheStore.alignedBlockStart(-1, block: 4_096))
+        XCTAssertNil(AudioCacheStore.alignedBlockStart(10, block: 0))
+    }
+
     // MARK: Store
 
     func testCacheStaysUnderItsLimitWhileFilling() async throws {
