@@ -173,8 +173,10 @@ public final class LoudnessNormalizer: FloatAudioProcessor, @unchecked Sendable 
     private let render: UnsafeMutablePointer<RenderState>
 
     public func configure(sampleRate: Double, channelCount: Int) {
-        render.pointee.sampleRate = Float(sampleRate)
-        render.pointee.channelCount = channelCount
+        let validFormat = sampleRate.isFinite && sampleRate >= 1 && sampleRate <= 768_000 &&
+            channelCount > 0 && channelCount <= DSPLimits.maximumChannelCount
+        render.pointee.sampleRate = validFormat ? Float(sampleRate) : 0
+        render.pointee.channelCount = validFormat ? channelCount : 0
         adopt(published.load())
     }
 
