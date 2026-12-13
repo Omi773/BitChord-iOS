@@ -97,6 +97,16 @@ final class DownloadNamingTests: XCTestCase {
         XCTAssertLessThanOrEqual(imported.lastPathComponent.utf8.count, 255)
     }
 
+    func testFilenameTruncationPreservesWholeUnicodeCharactersAndExtensions() {
+        let title = String(repeating: "界", count: 200)
+        let name = DownloadStore.fileName(for: song("unicode", title: title, artist: ""), extension: "flac")
+        let stem = String(name.dropLast(".flac".count))
+        XCTAssertLessThanOrEqual(stem.utf8.count, DownloadStore.maxStemBytes)
+        XCTAssertTrue(name.hasSuffix(".flac"))
+        XCTAssertEqual(stem, String(title.prefix(stem.count)))
+        XCTAssertFalse(stem.hasSuffix("\u{FFFD}"))
+    }
+
     func testImportedNamesCannotUseTheirExtensionToEscapeTheImportsFolder() throws {
         let store = DownloadStore(root: try makeTemporaryDirectory())
         let destination = try store.importDestination(for: "song.m4a/../../escape.bad/ext")
