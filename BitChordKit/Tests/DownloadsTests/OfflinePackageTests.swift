@@ -228,6 +228,11 @@ final class OfflinePackageFlattenTests: XCTestCase {
         XCTAssertThrowsError(try Downloader.flatten(Data(box("ftyp", 8)), isInitialization: true), "an init segment needs a moov")
     }
 
+    func testOversizedSegmentsAreRejectedBeforeAtomParsing() {
+        let segment = Data(repeating: 0, count: OfflinePackageLimits.maxSegmentBytes + 1)
+        XCTAssertThrowsError(try Downloader.flatten(segment, isInitialization: false))
+    }
+
     func testTruncatedMediaAndInitializationSegmentsAreRejected() {
         func box(_ type: String, _ payload: [UInt8]) -> [UInt8] {
             let size = payload.count + 8
