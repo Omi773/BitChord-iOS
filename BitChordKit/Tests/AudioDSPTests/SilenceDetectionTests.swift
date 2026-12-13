@@ -29,6 +29,8 @@ final class SilenceDetectionTests: XCTestCase {
         detector.isEnabled = true
         detector.configure(sampleRate: 48_000, channelCount: 0)
         XCTAssertEqual(detector.phase, .sound)
+        detector.configure(sampleRate: 48_000, channelCount: DSPLimits.maximumChannelCount + 1)
+        XCTAssertEqual(detector.phase, .sound)
     }
 
     func testExtremeSilenceDurationsCannotOverflowByteBudgets() {
