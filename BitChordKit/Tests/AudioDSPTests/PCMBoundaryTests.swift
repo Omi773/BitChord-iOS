@@ -182,6 +182,18 @@ final class PCMBoundaryTests: XCTestCase {
         XCTAssertEqual(destination.samples[1], 30)
     }
 
+    func testAudioBlockCopiesOverlappingRangesLikeMemmove() {
+        let block = AudioBlock(channelCount: 1, capacityFrames: 6)
+        for index in 0..<6 { block.samples[index] = Float(index + 1) }
+        block.setFrameCount(6)
+
+        block.copy(from: block, sourceStartFrame: 0, destStartFrame: 1, frames: 5)
+        XCTAssertEqual((0..<6).map { block.samples[$0] }, [1, 1, 2, 3, 4, 5])
+
+        block.copy(from: block, sourceStartFrame: 1, destStartFrame: 0, frames: 5)
+        XCTAssertEqual((0..<6).map { block.samples[$0] }, [1, 2, 3, 4, 5, 5])
+    }
+
     func testAudioBlockReusesItsPreallocatedMemory() {
         let block = AudioBlock(channelCount: 2, capacityFrames: 256)
         let storage = block.samples
