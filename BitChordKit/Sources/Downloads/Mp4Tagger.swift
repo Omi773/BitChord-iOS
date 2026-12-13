@@ -136,12 +136,14 @@ public enum Mp4Tagger {
         var offsetBoxes: [BoxRef] = []
         collectOffsetBoxes(bytes, moov, &offsetBoxes)
         for table in offsetBoxes {
+            guard table.contentOffset <= table.end,
+                  table.end - table.contentOffset >= 8 else { continue }
             let base = table.contentOffset + 4
-            guard base + 4 <= table.end else { continue }
+            guard table.end - base >= 4 else { continue }
             let count = Int(readU32(bytes, base))
             var p = base + 4
             let width = table.type == "co64" ? 8 : 4
-            guard count >= 0, p + count * width <= table.end else { return nil }
+            guard count <= (table.end - p) / width else { return nil }
             for _ in 0..<count {
                 if width == 4 {
                     guard let value = shifted(UInt64(readU32(bytes, p))),
@@ -163,9 +165,12 @@ public enum Mp4Tagger {
                     for tfhd in parseBoxes(bytes, traf.contentOffset, traf.end) where tfhd.type == "tfhd" {
                         let flags = readU32(bytes, tfhd.contentOffset) & 0x00FF_FFFF
                         // base-data-offset-present: a 64-bit absolute offset after track_ID.
-                        let field = tfhd.contentOffset + 8
-                        if flags & 0x1 != 0, field + 8 <= tfhd.end {
-                            guard let value = shifted(readU64(bytes, field)) else { return nil }
+                        if flags & 0x1 != 0 {
+                            guard tfhd.contentOffset <= tfhd.end,
+                                  tfhd.end - tfhd.contentOffset >= 16 else { return nil }
+                            let field = tfhd.contentOffset + 8
+                            guard tfhd.end - field >= 8,
+                                  let value = shifted(readU64(bytes, field)) else { return nil }
                             writeU64(&out, moved(field), value)
                         }
                     }
@@ -191,7 +196,7 @@ public enum Mp4Tagger {
         shifted: (UInt64) -> UInt64?
     ) -> Bool {
         let start = box.contentOffset
-        guard start + 16 <= box.end else { return false }
+        guard start <= box.end, box.end - start >= 16 else { return false }
         let version = bytes[start]
         let lengths = readU32(bytes, start + 8)
         let trafBytes = Int((lengths >> 4) & 0x3) + 1
@@ -201,7 +206,7 @@ public enum Mp4Tagger {
         let wide = version == 1
         let entry = (wide ? 16 : 8) + trafBytes + trunBytes + sampleBytes
         var p = start + 16
-        guard count >= 0, p + count * entry <= box.end else { return false }
+        guard count <= (box.end - p) / entry else { return false }
         for _ in 0..<count {
             let offsetAt = p + (wide ? 8 : 4)
             if wide {
@@ -220,6 +225,7 @@ public enum Mp4Tagger {
     /// The items of an existing `meta/ilst` that this rewrite doesn't own.
     private static func existingItems(_ bytes: [UInt8], meta: BoxRef) -> [[UInt8]] {
         // meta is a FullBox: four bytes of version/flags before its children.
+        guard meta.contentOffset <= meta.end, meta.end - meta.contentOffset >= 4 else { return nil }
         let children = parseBoxes(bytes, meta.contentOffset + 4, meta.end)
         guard let ilst = children.first(where: { $0.type == "ilst" }) else { return [] }
         return parseBoxes(bytes, ilst.contentOffset, ilst.end).compactMap { item in
@@ -232,7 +238,8 @@ public enum Mp4Tagger {
     private static func freeformName(_ bytes: [UInt8], _ item: BoxRef) -> (String, String)? {
         var mean: String?
         var name: String?
-        for child in parseBoxes(bytes, item.contentOffset, item.end) where child.contentOffset + 4 <= child.end {
+        for child in parseBoxes(bytes, item.contentOffset, item.end) {
+            guard child.contentOffset <= child.end, child.end - child.contentOffset >= 4 else { continue }
             let text = String(decoding: bytes[(child.contentOffset + 4)..<child.end], as: UTF8.self)
             if child.type == "mean" { mean = text }
             if child.type == "name" { name = text }
