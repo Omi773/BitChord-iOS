@@ -457,6 +457,9 @@ struct Downloader: Sendable {
             ) else {
                 throw OfflinePackageError("A media segment stopped before all its bytes arrived")
             }
+            guard result.byteCount <= Int64(OfflinePackageLimits.maxSegmentBytes) else {
+                throw OfflinePackageError("A media segment is too large to save safely")
+            }
             let body = try Data(contentsOf: result.fileURL)
             let flattened = try Self.flatten(body, isInitialization: index == 0)
             let byteCount = Int64(flattened.count)
@@ -480,6 +483,9 @@ struct Downloader: Sendable {
     /// nothing mid-stream. Sample offsets inside a `moof` are relative to it (CMAF requires
     /// default-base-is-moof), so the pairs are position-independent and concatenate cleanly.
     static func flatten(_ segment: Data, isInitialization: Bool) throws -> Data {
+        guard segment.count <= OfflinePackageLimits.maxSegmentBytes else {
+            throw OfflinePackageError("A media segment is too large to save safely")
+        }
         let bytes = [UInt8](segment)
         if bytes.first == 0x47 {
             // MPEG-TS sync byte: AVPlayer won't open concatenated TS from disk.
