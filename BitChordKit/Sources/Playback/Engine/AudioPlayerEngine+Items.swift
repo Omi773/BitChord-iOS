@@ -50,7 +50,7 @@ extension AudioPlayerEngine {
                 let opened = TrackLog.ms(since: opening)
                 var at = startPosition
                 if self.skipSilence, startPosition <= 0.05, let lead = await self.leadingSkipTarget(for: item.id) {
-                    at = lead
+                    at = Self.safeStartPosition(lead)
                 }
                 if let duration = entry.duration, duration.isFinite, duration > 0 {
                     at = min(at, duration)
