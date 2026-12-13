@@ -303,25 +303,36 @@ public final class SilenceDetector: FloatAudioProcessor, @unchecked Sendable {
     public func process(_ channels: DSPChannels, sourceFramePosition: Int64?) {
         let rs = render
         let frameCount = channels.frameCount
+        let startFrame = sourceFramePosition ?? rs.pointee.nextFrame
+        let nextFrame = startFrame.addingReportingOverflow(Int64(frameCount))
+        guard !nextFrame.overflow else {
+            resetRun(emitInterrupted: true)
+            rs.pointee.nextFrame = -1
+            return
+        }
         let enabled = enabledFlag.load() != 0
         if !enabled {
             if rs.pointee.wasEnabled {
                 resetRun(emitInterrupted: true)
                 rs.pointee.wasEnabled = false
             }
-            rs.pointee.nextFrame = (sourceFramePosition ?? rs.pointee.nextFrame) + Int64(frameCount)
+            rs.pointee.nextFrame = nextFrame.partialValue
             return
         }
         rs.pointee.wasEnabled = true
         let channelCount = rs.pointee.channelCount
         guard frameCount > 0, rs.pointee.bufferFrames >= 2, channels.channelCount == channelCount else {
-            rs.pointee.nextFrame = (sourceFramePosition ?? rs.pointee.nextFrame) + Int64(frameCount)
+            rs.pointee.nextFrame = nextFrame.partialValue
             return
         }
 
-        if let position = sourceFramePosition,
-           abs(position - rs.pointee.nextFrame) > DSPChain.continuityToleranceFrames {
-            handleDiscontinuity(to: position)
+        if let position = sourceFramePosition, rs.pointee.nextFrame >= 0 {
+            let distance = position.subtractingReportingOverflow(rs.pointee.nextFrame)
+            if distance.overflow ||
+                distance.partialValue < -DSPChain.continuityToleranceFrames ||
+                distance.partialValue > DSPChain.continuityToleranceFrames {
+                handleDiscontinuity(to: position)
+            }
         }
 
         let stride = channels.stride
@@ -355,7 +366,7 @@ public final class SilenceDetector: FloatAudioProcessor, @unchecked Sendable {
         if silentFrom >= 0 {
             advanceSilence(by: frameCount - silentFrom, from: first + Int64(silentFrom))
         }
-        rs.pointee.nextFrame = first + Int64(frameCount)
+        rs.pointee.nextFrame = nextFrame.partialValue
         publishPhase()
     }
 
@@ -476,12 +487,16 @@ public final class SilenceDetector: FloatAudioProcessor, @unchecked Sendable {
         let rs = render
         let announced = pendingSeek.exchange(Self.noSeek)
         let tolerance = Int64(max(2_048, rs.pointee.sampleRate / 20))
-        let continuesRun = announced != Self.noSeek && abs(position - announced) <= tolerance &&
-            rs.pointee.inRun && rs.pointee.outputSinceNoise > 0 && position > rs.pointee.nextFrame
+        let announcedDistance = position.subtractingReportingOverflow(announced)
+        let skippedDistance = position.subtractingReportingOverflow(rs.pointee.nextFrame)
+        let continuesRun = announced != Self.noSeek && !announcedDistance.overflow &&
+            announcedDistance.partialValue >= -tolerance && announcedDistance.partialValue <= tolerance &&
+            !skippedDistance.overflow && skippedDistance.partialValue > 0 &&
+            rs.pointee.inRun && rs.pointee.outputSinceNoise > 0
         if continuesRun {
             // The frames jumped over were silence the player chose not to hear:
             // account for them as Media3 would have, had they been played through.
-            advanceSilence(by: Int(position - rs.pointee.nextFrame), from: rs.pointee.nextFrame)
+            advanceSilence(by: Int(skippedDistance.partialValue), from: rs.pointee.nextFrame)
         } else {
             resetRun(emitInterrupted: true)
         }
