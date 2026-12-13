@@ -82,7 +82,15 @@ final class DownloadNamingTests: XCTestCase {
 
     func testVeryLongNamesAreCutShortOfTheFilenameCeiling() {
         let name = DownloadStore.fileName(for: song("x", title: String(repeating: "a", count: 300), artist: "B"), extension: "m4a")
-        XCTAssertEqual(name.count, 120 + ".m4a".count)
+        XCTAssertEqual(name.utf8.count, DownloadStore.maxStemBytes + ".m4a".utf8.count)
+    }
+
+    func testMultibyteTrackNamesStayWithinTheFilesystemByteLimit() {
+        let title = String(repeating: "গ", count: 300)
+        let name = DownloadStore.fileName(for: song("x", title: title, artist: ""), extension: "flac")
+        XCTAssertLessThanOrEqual(name.utf8.count, 255)
+        XCTAssertTrue(name.hasSuffix(".flac"))
+        XCTAssertFalse(name.contains("\\u{FFFD}"))
     }
 
     func testPathsAreRecordedRelativeToTheStoreRoot() throws {
