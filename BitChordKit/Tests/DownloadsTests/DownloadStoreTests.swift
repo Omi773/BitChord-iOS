@@ -163,6 +163,7 @@ final class DownloadNamingTests: XCTestCase {
 
         let escapedPath = "../\(outside.lastPathComponent)"
         XCTAssertFalse(store.exists(relativePath: escapedPath))
+        XCTAssertNil(store.validatedURL(forRelativePath: escapedPath))
         XCTAssertEqual(store.size(relativePath: escapedPath), 0)
         XCTAssertEqual(store.delete(relativePath: escapedPath), 0)
         XCTAssertNil(store.existing(name: "../\(outside.lastPathComponent)"))
