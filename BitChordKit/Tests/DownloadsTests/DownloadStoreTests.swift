@@ -142,6 +142,18 @@ final class DownloadNamingTests: XCTestCase {
         XCTAssertNil(store.relativePath(of: URL(fileURLWithPath: "/tmp/elsewhere.m4a")))
     }
 
+    func testPersistedDirectoryPathsCannotDeleteTheTracksFolder() throws {
+        let store = DownloadStore(root: try makeTemporaryDirectory())
+        try store.prepare()
+        let track = store.tracksDirectory.appending(path: "keep.flac")
+        try Data("audio".utf8).write(to: track)
+
+        XCTAssertFalse(store.exists(relativePath: "Tracks"))
+        XCTAssertEqual(store.size(relativePath: "Tracks"), 0)
+        XCTAssertEqual(store.delete(relativePath: "Tracks"), 0)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: track.path(percentEncoded: false)))
+    }
+
     func testPersistedPathsCannotEscapeTheDownloadStore() throws {
         let root = try makeTemporaryDirectory()
         let store = DownloadStore(root: root)
