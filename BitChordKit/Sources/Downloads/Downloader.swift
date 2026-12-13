@@ -126,6 +126,12 @@ struct Downloader: Sendable {
         return actualLength == expectedLength
     }
 
+    static func resumeOffset(checkpoint: Int64, fileSize: UInt64) -> UInt64? {
+        guard checkpoint >= 0 else { return nil }
+        let offset = UInt64(checkpoint)
+        return fileSize >= offset ? offset : nil
+    }
+
     static let refusalCodes: Set<Int> = [403, 404, 410]
 
     // MARK: Progressive, ranged (googlevideo)
@@ -147,7 +153,14 @@ struct Downloader: Sendable {
         }
         let handle = try FileHandle(forWritingTo: part)
         defer { try? handle.close() }
-        try handle.seek(toOffset: UInt64(state.written))
+        let fileSize = try handle.seekToEnd()
+        guard let offset = Self.resumeOffset(checkpoint: state.written, fileSize: fileSize) else {
+            throw DownloadError("The partial download is shorter than its saved checkpoint")
+        }
+        // Bytes written after the last durable checkpoint are not committed. Drop them
+        // before retrying so a crash cannot leave a stale tail after the resumed transfer.
+        if fileSize > offset { try handle.truncate(atOffset: offset) }
+        try handle.seek(toOffset: offset)
 
         while state.written < total {
             try Task.checkCancellation()
@@ -414,7 +427,12 @@ struct Downloader: Sendable {
         }
         let handle = try FileHandle(forWritingTo: part)
         defer { try? handle.close() }
-        try handle.seek(toOffset: UInt64(state.written))
+        let fileSize = try handle.seekToEnd()
+        guard let offset = Self.resumeOffset(checkpoint: state.written, fileSize: fileSize) else {
+            throw OfflinePackageError("The partial package is shorter than its saved checkpoint")
+        }
+        if fileSize > offset { try handle.truncate(atOffset: offset) }
+        try handle.seek(toOffset: offset)
         let count = Int64(segments.count)
 
         while state.nextSegment < segments.count {
