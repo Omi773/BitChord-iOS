@@ -122,13 +122,14 @@ public enum Mp4Tagger {
         }
 
         // Absolute offsets at or past the end of the replaced region move with it.
+        let outputCount = out.count
         func shifted(_ value: UInt64) -> UInt64? {
             // Offset tables are untrusted file data. Converting an arbitrary UInt64 to
             // Int64, or adding the splice delta to it, can trap on a corrupt co64/tfra entry.
             guard value <= UInt64(bytes.count) else { return nil }
             let original = Int(value)
             let result = original >= replaceEnd ? original + delta : original
-            guard result >= 0, result <= out.count else { return nil }
+            guard result >= 0, result <= outputCount else { return nil }
             return UInt64(result)
         }
 
