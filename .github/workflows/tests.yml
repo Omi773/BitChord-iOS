@@ -70,8 +70,8 @@ jobs:
           APP=$(find .derived-ci/Build/Products -type d -name BitChord.app -print -quit)
           test -n "$APP"
           test -f "$APP/PrivacyInfo.xcprivacy"
-          test -f "$APP/PlugIns/BitChordWidgetExtension.appex/PrivacyInfo.xcprivacy"
-          test -f "$APP/PlugIns/BitChordShareExtension.appex/PrivacyInfo.xcprivacy"
+          test -f "$APP/PlugIns/BitChordWidget.appex/PrivacyInfo.xcprivacy"
+          test -f "$APP/PlugIns/BitChordShare.appex/PrivacyInfo.xcprivacy"
 
       # The image ships no iPhone 16, so create one on the runtime that matches the selected Xcode.
       - name: Create and boot the simulator
