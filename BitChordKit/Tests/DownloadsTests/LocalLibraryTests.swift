@@ -179,7 +179,8 @@ final class DownloadLibraryStorageTests: XCTestCase {
         ))
 
         XCTAssertTrue(library.songs().isEmpty)
-        XCTAssertTrue(await library.listSongs().isEmpty)
+        let listed = await library.listSongs()
+        XCTAssertTrue(listed.isEmpty)
         XCTAssertFalse(library.isDownloaded(id))
     }
 
