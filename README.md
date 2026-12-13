@@ -31,6 +31,8 @@ This repository holds the iOS port of [BitChord](https://github.com/kushagrasing
 
 Where iOS cannot do what Android does, the port uses the closest iOS equivalent or leaves the feature out. The [porting notes](docs/PORTING.md) list each feature, the Android source it comes from, and the tests that cover it. The Android app remains the upstream project. Bugs in the iOS app belong here; bugs in the Android app belong [upstream](https://github.com/kushagrasinghx/BitChord/issues).
 
+**iOS repository maintainer:** [@Omi773](https://github.com/Omi773).
+
 <!-- Screenshots: no iOS screenshots exist yet. Add them here once taken. -->
 
 ## Features
@@ -114,7 +116,7 @@ To update, install the new version over the old one. Downloads, library and sett
 ### Open the project
 
 ```sh
-git clone https://github.com/maanya145/BitChord-iOS.git bitchord-ios
+git clone https://github.com/Omi773/BitChord-iOS.git bitchord-ios
 cd bitchord-ios
 open BitChord.xcworkspace
 ```
