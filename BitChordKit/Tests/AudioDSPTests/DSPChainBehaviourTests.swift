@@ -21,7 +21,7 @@ final class DSPChainBehaviourTests: XCTestCase {
         chain.process(block.channels, sourceFramePosition: Int64.max)
         chain.process(block.channels, sourceFramePosition: nil)
 
-        XCTAssertTrue(DSPTestSignals.contents(of: block).allSatisfy(\\.isFinite))
+        XCTAssertTrue(DSPTestSignals.contents(of: block).allSatisfy(\.isFinite))
     }
 
     func testEqualizerAndTransitionRejectInvalidRenderFormats() {
