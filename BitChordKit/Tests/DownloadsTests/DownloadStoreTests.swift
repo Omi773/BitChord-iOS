@@ -114,7 +114,7 @@ final class DownloadNamingTests: XCTestCase {
     func testPersistedPathsCannotEscapeTheDownloadStore() throws {
         let root = try makeTemporaryDirectory()
         let store = DownloadStore(root: root)
-        let outside = root.deletingLastPathComponent().appending(path: "outside-download-test.txt")
+        let outside = root.deletingLastPathComponent().appending(path: root.lastPathComponent + "-outside.txt")
         try Data("private".utf8).write(to: outside)
         defer { try? FileManager.default.removeItem(at: outside) }
 
