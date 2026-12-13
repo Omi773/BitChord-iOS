@@ -634,9 +634,15 @@ actor AudioCacheStore {
     /// Where a fetch from `start` should stop to serve `target`: rounded up to a whole
     /// ``lingerBytes`` from `start`, and never past the end.
     static func plannedStop(start: Int64, target: Int64, length: Int64) -> Int64 {
-        let wanted = max(1, target - start)
-        let rounded = (wanted + lingerBytes - 1) / lingerBytes * lingerBytes
-        return min(length, start + rounded)
+        guard start >= 0, start < length else { return max(0, min(length, start)) }
+        let remaining = length - start
+        let wanted = min(remaining, max(1, target - start))
+        let remainder = wanted % lingerBytes
+        let padding = remainder == 0 ? 0 : lingerBytes - remainder
+        // Compare against the remaining file before adding: wanted + padding can overflow
+        // for a valid request whose target is near Int64.max.
+        guard padding <= remaining - wanted else { return length }
+        return start + wanted + padding
     }
 
     private func addSubscriber(to fetch: Fetch, at position: Int64, wantEnd: Int64) -> Subscription {
