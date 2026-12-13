@@ -61,6 +61,15 @@ extension DSPChain {
     }
 }
 
+/// Converts a Core Media timestamp to a source frame without trapping on
+/// malformed, non-finite, or out-of-range time values.
+func dspSourceFramePosition(seconds: Double, sampleRate: Double) -> Int64? {
+    guard seconds.isFinite, sampleRate.isFinite, sampleRate > 0 else { return nil }
+    let frame = (seconds * sampleRate).rounded()
+    guard frame.isFinite, frame >= Double(Int64.min), frame < Double(Int64.max) else { return nil }
+    return Int64(frame)
+}
+
 private func dspChain(_ tap: MTAudioProcessingTap) -> Unmanaged<DSPChain> {
     Unmanaged<DSPChain>.fromOpaque(MTAudioProcessingTapGetStorage(tap))
 }
@@ -101,10 +110,9 @@ private let dspTapProcess: MTAudioProcessingTapProcessCallback = { tap, numberFr
     dspChain(tap)._withUnsafeGuaranteedRef { chain in
         let sampleRate = chain.format.pointee.sampleRate
         guard sampleRate > 0 else { return }
-        var position: Int64?
-        if timeRange.start.isValid && timeRange.start.isNumeric {
-            position = Int64((timeRange.start.seconds * sampleRate).rounded())
-        }
+        let position = timeRange.start.isValid && timeRange.start.isNumeric
+            ? dspSourceFramePosition(seconds: timeRange.start.seconds, sampleRate: sampleRate)
+            : nil
         chain.process(bufferList: bufferListInOut, frameCount: Int(numberFramesOut.pointee), sourceFramePosition: position)
         if flagsOut.pointee & kMTAudioProcessingTapFlag_EndOfStream != 0 {
             chain.finish()
