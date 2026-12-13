@@ -50,6 +50,23 @@ private func fakeMp4(mdatPayload: [UInt8], withUdta: [UInt8]? = nil) -> (bytes: 
     return (ftyp + moov(stcoOffset: payloadOffset) + box("mdat", mdatPayload), payloadOffset)
 }
 
+final class ArtworkDownloadLimitTests: XCTestCase {
+    func testArtworkResponseLargerThanTheLimitIsRejected() async throws {
+        let stub = URLProtocolStub()
+        let store = DownloadStore(root: try makeTemporaryDirectory())
+        let tagger = MediaTagger(store: store, http: stub.makeSession())
+        let oversized = Data(repeating: 0xFF, count: MediaTagger.maxArtworkBytes + 1)
+        stub.register(host: "covers.example.com") { _ in
+            .data(oversized, headers: ["Content-Type": "image/jpeg"])
+        }
+
+        let artwork = await tagger.artwork(for: song(
+            "oversized-cover", thumbnail: "https://covers.example.com/cover.jpg"
+        ))
+        XCTAssertNil(artwork)
+    }
+}
+
 final class Mp4TaggerTests: XCTestCase {
     func testOutOfRangeCo64OffsetIsRejectedWithoutIntegerConversionTrap() {
         let ftyp = box("ftyp", [UInt8](repeating: 0, count: 8))
