@@ -68,6 +68,12 @@ final class ArtworkDownloadLimitTests: XCTestCase {
 }
 
 final class Mp4TaggerTests: XCTestCase {
+    func testAtomParserRejectsInvalidAndOverflowingBounds() {
+        XCTAssertTrue(Mp4Tagger.parseBoxes([], -1, 0).isEmpty)
+        XCTAssertTrue(Mp4Tagger.parseBoxes([], 0, 1).isEmpty)
+        XCTAssertTrue(Mp4Tagger.parseBoxes([], Int.max - 4, Int.max).isEmpty)
+    }
+
     func testOutOfRangeCo64OffsetIsRejectedWithoutIntegerConversionTrap() {
         let ftyp = box("ftyp", [UInt8](repeating: 0, count: 8))
         let co64 = box("co64", [0, 0, 0, 0] + u32(1) + [UInt8](repeating: 0xFF, count: 8))
