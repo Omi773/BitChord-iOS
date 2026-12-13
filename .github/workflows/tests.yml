@@ -36,6 +36,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Validate privacy manifest property lists
+        run: |
+          for manifest in App/Config/*-PrivacyInfo.xcprivacy; do
+            plutil -lint "$manifest"
+          done
+
       - name: Show tools
         run: |
           xcodebuild -version
@@ -58,6 +64,14 @@ jobs:
             -derivedDataPath .derived-ci -clonedSourcePackagesDirPath .spm \
             -jobs "$(sysctl -n hw.ncpu)" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             | xcbeautify --quiet --is-ci
+
+      - name: Verify privacy manifests are bundled in every executable
+        run: |
+          APP=$(find .derived-ci/Build/Products -type d -name BitChord.app -print -quit)
+          test -n "$APP"
+          test -f "$APP/PrivacyInfo.xcprivacy"
+          test -f "$APP/PlugIns/BitChordWidgetExtension.appex/PrivacyInfo.xcprivacy"
+          test -f "$APP/PlugIns/BitChordShareExtension.appex/PrivacyInfo.xcprivacy"
 
       # The image ships no iPhone 16, so create one on the runtime that matches the selected Xcode.
       - name: Create and boot the simulator
