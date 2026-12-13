@@ -50,7 +50,7 @@ final class DSPChainBehaviourTests: XCTestCase {
             equalizer.process(block)
             transition.process(block)
             XCTAssertEqual(DSPTestSignals.contents(of: block), before,
-                           "Invalid format (rate: \\(rate), channels: \\(channels)) must bypass DSP")
+                           "Invalid format (rate: \(rate), channels: \(channels)) must bypass DSP")
         }
     }
 
@@ -198,7 +198,7 @@ final class DSPChainBehaviourTests: XCTestCase {
             spatial.process(block)
 
             XCTAssertEqual(DSPTestSignals.contents(of: block), before,
-                           "Invalid sample rate \\(sampleRate) must leave audio untouched")
+                           "Invalid sample rate \(sampleRate) must leave audio untouched")
             XCTAssertFalse(spatial.appliesToConfiguredFormat)
         }
     }
