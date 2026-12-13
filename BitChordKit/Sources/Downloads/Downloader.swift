@@ -242,6 +242,8 @@ struct Downloader: Sendable {
             guard appended > 0 else { throw DownloadError("Download stalled at \(state.written)B") }
             state.written += appended
             hooks.progress(state.written, total)
+            // The checkpoint must never get ahead of bytes that have reached disk.
+            try handle.synchronize()
             await hooks.checkpoint(state)
         }
         try handle.synchronize()
@@ -464,6 +466,7 @@ struct Downloader: Sendable {
             state.written += byteCount
             state.nextSegment = index + 1
             hooks.progress(Int64(state.nextSegment), count)
+            try handle.synchronize()
             await hooks.checkpoint(state)
         }
         try handle.synchronize()
