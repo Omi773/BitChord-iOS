@@ -167,6 +167,21 @@ final class PCMBoundaryTests: XCTestCase {
         XCTAssertEqual(destination.samples[5], 7)
     }
 
+    func testAudioBlockCopyDefaultsToRemainingSourceFrames() {
+        let source = AudioBlock(channelCount: 1, capacityFrames: 3)
+        source.samples[0] = 10
+        source.samples[1] = 20
+        source.samples[2] = 30
+        source.setFrameCount(3)
+
+        let destination = AudioBlock(channelCount: 1, capacityFrames: 2)
+        destination.copy(from: source, sourceStartFrame: 1)
+
+        XCTAssertEqual(destination.frameCount, 2)
+        XCTAssertEqual(destination.samples[0], 20)
+        XCTAssertEqual(destination.samples[1], 30)
+    }
+
     func testAudioBlockReusesItsPreallocatedMemory() {
         let block = AudioBlock(channelCount: 2, capacityFrames: 256)
         let storage = block.samples
