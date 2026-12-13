@@ -26,7 +26,7 @@ public struct DSPChannels {
     /// Interleaved samples: frame `f`, channel `c` is `samples[f * channelCount + c]`.
     public init(interleaved samples: UnsafeMutablePointer<Float>, channelCount: Int, frameCount: Int) {
         precondition(channelCount > 0 && channelCount <= DSPLimits.maximumChannelCount,
-                     "channelCount must be between 1 and \\(DSPLimits.maximumChannelCount)")
+                     "channelCount must be between 1 and \(DSPLimits.maximumChannelCount)")
         precondition(frameCount >= 0, "frameCount must not be negative: \(frameCount)")
         precondition(frameCount <= Int.max / channelCount,
                      "interleaved sample count overflows Int")
