@@ -451,11 +451,20 @@ struct Downloader: Sendable {
             throw OfflinePackageError("This stream's format can't be saved on this device")
         }
         let boxes = Mp4Tagger.parseBoxes(bytes, 0, bytes.count)
+        // parseBoxes stops at the first malformed or truncated atom. Do not accept the
+        // valid prefix of a damaged segment as if it were a complete audio fragment.
+        guard let first = boxes.first, first.offset == 0, boxes.last?.end == bytes.count else {
+            throw OfflinePackageError("This stream's format can't be saved on this device")
+        }
         if isInitialization {
             guard boxes.contains(where: { $0.type == "moov" }) else {
                 throw OfflinePackageError("This stream's format can't be saved on this device")
             }
             return segment
+        }
+        guard boxes.contains(where: { $0.type == "moof" }),
+              boxes.contains(where: { $0.type == "mdat" }) else {
+            throw OfflinePackageError("This stream's format can't be saved on this device")
         }
         var out = Data()
         for box in boxes where box.type == "moof" || box.type == "mdat" {
