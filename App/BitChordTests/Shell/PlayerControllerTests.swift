@@ -95,6 +95,22 @@ final class PlayerControllerWiringTests: XCTestCase {
         XCTAssertEqual(harness.engine.currentItem?.song?.videoId, songs[0].videoId)
     }
 
+    func testSeekPersistsTheEngineClampedPosition() async throws {
+        let directory = makeTemporaryDirectory(self)
+        let store = LastPlayedStore(store: JSONFileStore(directory: directory))
+        let harness = PlayerHarness(test: self, lastPlayed: store)
+        let song = try harness.song("clampedSeek01", seconds: 3)
+
+        harness.player.play([song], startAt: 0)
+        await waitUntil("playing") { harness.engine.isPlaying }
+        harness.player.seek(to: 100)
+        await waitUntil("seek reaches the end") { harness.engine.position >= 2.8 }
+
+        let saved = try XCTUnwrap(store.load())
+        XCTAssertEqual(saved.positionMs, Int64(harness.engine.position * 1_000))
+        XCTAssertLessThanOrEqual(saved.positionMs, 3_000)
+    }
+
     /// Once the queue settles on a track, the partial add-on copies of the tracks it has moved past
     /// are dropped. The track before, this one and the ones read-ahead looks ahead for keep theirs
     /// (Android's `scheduleForeignCachePurge`).
