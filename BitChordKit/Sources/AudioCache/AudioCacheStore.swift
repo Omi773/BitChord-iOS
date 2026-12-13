@@ -873,12 +873,20 @@ actor AudioCacheStore {
 
     /// Frees the whole file-system blocks inside `range` (APFS supports holes; partial blocks at
     /// the edges may hold a neighbouring span's bytes and stay).
+    static func alignedBlockStart(_ offset: Int64, block: Int64) -> Int64? {
+        guard offset >= 0, block > 0 else { return nil }
+        let remainder = offset % block
+        let padding = remainder == 0 ? 0 : block - remainder
+        guard padding <= Int64.max - offset else { return nil }
+        return offset + padding
+    }
+
     private func punchHole(_ entry: Entry, _ range: Range<Int64>) {
         let fd = descriptor(for: entry)
-        guard fd >= 0 else { return }
+        guard fd >= 0, range.lowerBound >= 0, range.upperBound >= range.lowerBound else { return }
         var info = stat()
         let block = fstat(fd, &info) == 0 && info.st_blksize > 0 ? Int64(info.st_blksize) : 4_096
-        let start = (range.lowerBound + block - 1) / block * block
+        guard let start = Self.alignedBlockStart(range.lowerBound, block: block) else { return }
         let end = range.upperBound / block * block
         guard end > start else { return }
         var hole = fpunchhole_t(fp_flags: 0, reserved: 0, fp_offset: off_t(start), fp_length: off_t(end - start))
