@@ -224,6 +224,22 @@ final class DownloadNamingTests: XCTestCase {
     }
 
     /// Re-fetchable folders are kept out of backups; imports, which can't be fetched again, are not.
+    func testPrepareCreatesMissingStoreRootAndFolders() throws {
+        let parent = try makeTemporaryDirectory()
+        let root = parent.appending(path: "nested/Downloads", directoryHint: .isDirectory)
+        let store = DownloadStore(root: root)
+        try store.prepare()
+        for folder in [DownloadStore.tracksFolder, DownloadStore.importedFolder,
+                       DownloadStore.artworkFolder, DownloadStore.stagingFolder] {
+            var isDirectory: ObjCBool = false
+            XCTAssertTrue(FileManager.default.fileExists(
+                atPath: root.appending(path: folder).path(percentEncoded: false),
+                isDirectory: &isDirectory
+            ))
+            XCTAssertTrue(isDirectory.boolValue)
+        }
+    }
+
     func testPrepareRejectsSymlinkedStoreFolders() throws {
         let outside = try makeTemporaryDirectory()
         let folders = [DownloadStore.tracksFolder, DownloadStore.importedFolder,
