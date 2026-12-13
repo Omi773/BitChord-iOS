@@ -34,6 +34,17 @@ final class HTTPRangeChunkingTests: XCTestCase {
         XCTAssertNil(HTTPAudioSource.declaredLength(of: URL(string: "https://example.com/a.m4a")!))
     }
 
+    func testResolvedStreamsCannotDeclareNonPositiveContentLengths() {
+        let url = URL(string: "https://example.com/a.m4a")!
+        for length: Int64 in [0, -1, Int64.min] {
+            let stream = ResolvedStream(url: url, origin: .addon, contentLength: length)
+            XCTAssertNil(HTTPAudioSource.usableLength(of: stream))
+        }
+        let declared = ResolvedStream(url: URL(string: "https://example.com/a.m4a?clen=500")!,
+                                      origin: .addon, contentLength: -1)
+        XCTAssertEqual(HTTPAudioSource.usableLength(of: declared), 500)
+    }
+
     func testNonPositiveClenIsNotTreatedAsADeclaredLength() {
         for value in ["0", "-1", "-9223372036854775808"] {
             let url = URL(string: "https://example.com/a.m4a?clen=\(value)")!
