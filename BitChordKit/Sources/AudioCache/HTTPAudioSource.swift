@@ -91,7 +91,7 @@ public final class HTTPAudioSource: AudioRangeDataSource, @unchecked Sendable {
 
     /// googlevideo's `clen`: the total size, carried by every progressive URL, free to read.
     public static func declaredLength(of url: URL) -> Int64? {
-        queryValue("clen", in: url).flatMap { Int64($0) }
+        queryValue("clen", in: url).flatMap { Int64($0) }.flatMap { $0 > 0 ? $0 : nil }
     }
 
     fileprivate let session: URLSession
