@@ -260,6 +260,18 @@ public struct DownloadStore: Sendable {
         public var partSize: Int64 { DownloadStore.fileSize(partURL) }
     }
 
+    private static func isSafeFileName(_ name: String) -> Bool {
+        !name.isEmpty && name != "." && name != ".." &&
+        !name.contains("/") && !name.contains("\\\\") &&
+        !name.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) })
+    }
+
+    private static func isSafeToken(_ token: String) -> Bool {
+        token.unicodeScalars.allSatisfy {
+            CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_").contains($0)
+        }
+    }
+
     /// The hidden file a download of `name` is written into. `token` tells two jobs for the same
     /// name apart, so a cancelled job cleaning up can't delete the file its replacement just began.
     public static func partName(for name: String, token: String = "") -> String {
@@ -272,6 +284,9 @@ public struct DownloadStore: Sendable {
     ///   relaunch). The part file is truncated to exactly that, so a chunk that half-landed before
     ///   the app was killed can't leave a splice behind. Nil starts from nothing.
     public func begin(name: String, token: String = "", resumeAt: Int64? = nil) throws -> Pending {
+        guard Self.isSafeFileName(name), Self.isSafeToken(token) else {
+            throw DownloadError("Invalid download file name")
+        }
         try prepare()
         let target = tracksDirectory.appending(path: name, directoryHint: .notDirectory)
         let part = tracksDirectory.appending(path: Self.partName(for: name, token: token), directoryHint: .notDirectory)
