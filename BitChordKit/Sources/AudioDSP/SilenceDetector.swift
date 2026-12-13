@@ -253,12 +253,25 @@ public final class SilenceDetector: FloatAudioProcessor, @unchecked Sendable {
 
     public func configure(sampleRate: Double, channelCount: Int) {
         let rs = render
+        guard sampleRate.isFinite, sampleRate >= 1,
+              sampleRate <= 768_000,
+              channelCount > 0, channelCount <= Int.max / 2 else {
+            rs.pointee.sampleRate = 0
+            rs.pointee.channelCount = 0
+            rs.pointee.bytesPerFrame = 0
+            rs.pointee.halfBufferFrames = 0
+            rs.pointee.bufferFrames = 0
+            rs.pointee.maxKeepFrames = 0
+            rs.pointee.nextFrame = 0
+            resetRun(emitInterrupted: false)
+            return
+        }
         let rate = Int(sampleRate.rounded())
         rs.pointee.sampleRate = rate
         rs.pointee.channelCount = channelCount
         // Media3 counts in 16-bit frames: its shortening arithmetic rounds to
         // whole bytes of a 16-bit frame, and so does this.
-        rs.pointee.bytesPerFrame = max(channelCount, 1) * 2
+        rs.pointee.bytesPerFrame = channelCount * 2
         // Half the minimum on each side of the cut, as Media3 splits its
         // "maybe silence" buffer. Media3 1.11 mixes frames and bytes twice:
         // it sizes that buffer in bytes from a count of frames (so for 16-bit
@@ -511,8 +524,13 @@ public final class SilenceDetector: FloatAudioProcessor, @unchecked Sendable {
 
     /// Media3's `durationUsToFrames`: whole microseconds × rate / 1e6, truncated.
     static func frames(for duration: TimeInterval, sampleRate: Int) -> Int {
-        let microseconds = Int64((duration * 1_000_000).rounded())
-        return Int(microseconds * Int64(sampleRate) / 1_000_000)
+        guard duration.isFinite, duration > 0, sampleRate > 0 else { return 0 }
+        let microseconds = (duration * 1_000_000).rounded()
+        guard microseconds.isFinite else { return Int.max / 2 }
+        guard microseconds < Double(Int64.max) else { return Int.max / 2 }
+        let product = Int64(microseconds).multipliedReportingOverflow(by: Int64(sampleRate))
+        guard !product.overflow else { return Int.max / 2 }
+        return Int(min(max(product.partialValue / 1_000_000, 0), Int64(Int.max / 2)))
     }
 
     // ---- Offline -----------------------------------------------------------
