@@ -87,8 +87,23 @@ public final class AudioBlock {
         precondition(frames <= capacityFrames - destStartFrame,
                      "Destination frame count is out of bounds")
         guard frames > 0 else { return }
-        (samples + destStartFrame * channelCount)
-            .update(from: source.samples + sourceStartFrame * channelCount, count: frames * channelCount)
+        let sourceOffset = sourceStartFrame * channelCount
+        let destinationOffset = destStartFrame * channelCount
+        let sampleCount = frames * channelCount
+        if source === self,
+           destinationOffset > sourceOffset,
+           destinationOffset < sourceOffset + sampleCount {
+            // Pointer update is a memcpy-style operation; copy backwards when the
+            // destination overlaps later source samples, like memmove.
+            var index = sampleCount
+            while index > 0 {
+                index -= 1
+                samples[destinationOffset + index] = samples[sourceOffset + index]
+            }
+        } else {
+            (samples + destinationOffset)
+                .update(from: source.samples + sourceOffset, count: sampleCount)
+        }
         frameCount = max(frameCount, destStartFrame + frames)
     }
 }
