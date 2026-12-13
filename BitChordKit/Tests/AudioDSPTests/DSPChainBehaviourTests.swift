@@ -11,6 +11,19 @@ final class DSPChainBehaviourTests: XCTestCase {
         [Float](repeating: 0.707, count: EqualizerLayout.slotCount)
     }
 
+    func testSourceTimelineArithmeticHandlesInt64Boundaries() {
+        let chain = DSPChain()
+        chain.configure(sampleRate: sampleRate, channelCount: 2)
+        let block = AudioBlock(channelCount: 2, capacityFrames: 64)
+        DSPTestSignals.fillBlock(block, with: [Float](repeating: 0.25, count: 128))
+
+        chain.process(block.channels, sourceFramePosition: Int64.min)
+        chain.process(block.channels, sourceFramePosition: Int64.max)
+        chain.process(block.channels, sourceFramePosition: nil)
+
+        XCTAssertTrue(DSPTestSignals.contents(of: block).allSatisfy(\\.isFinite))
+    }
+
     // ---- Equaliser ------------------------------------------------------------
 
     func testEqImpulseResponseRingsOverManyFrames() {
