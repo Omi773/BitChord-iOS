@@ -36,6 +36,23 @@ final class GaplessAdvanceTests: EngineTestCase {
         XCTAssertEqual(h.processors[deckID == .a ? .b : .a]?.frames, 0)
     }
 
+    func testNonFiniteSeekPositionsAreIgnored() async throws {
+        let item = try tone(5, name: "gapless-invalid-seek")
+        let h = harness(queue: [item])
+        h.engine.load(item, playWhenReady: true)
+        await waitUntil("playing") { h.engine.isPlaying }
+
+        h.engine.pause()
+        await waitUntil("paused") { !h.engine.isPlaying }
+        let position = h.engine.position
+        h.engine.seek(to: .nan)
+        h.engine.seek(to: .infinity)
+        h.engine.seek(to: -.infinity)
+
+        XCTAssertEqual(h.engine.position, position)
+        XCTAssertEqual(h.engine.currentItem?.id, item.id)
+    }
+
     func testRepeatOneLoopsTheItemGaplessly() async throws {
         let item = try tone(1, name: "gapless-repeat")
         let h = harness(queue: [item])
