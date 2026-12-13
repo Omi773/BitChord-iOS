@@ -90,6 +90,24 @@ final class BufferLayoutTests: XCTestCase {
         XCTAssertEqual(data, [Float](repeating: 0.5, count: 1_024))
     }
 
+    func testBufferListRejectsFrameCountsWhoseByteSizeWouldOverflow() {
+        var samples = [Float](repeating: 0, count: 2)
+        samples.withUnsafeMutableBufferPointer { buffer in
+            let pointer = UnsafeMutableRawPointer(buffer.baseAddress!)
+            var interleaved = AudioBufferList(
+                mNumberBuffers: 1,
+                mBuffers: AudioBuffer(mNumberChannels: 2, mDataByteSize: 8, mData: pointer)
+            )
+            XCTAssertNil(DSPChannels(bufferList: &interleaved, frameCount: Int.max))
+
+            let planar = AudioBufferList.allocate(maximumBuffers: 2)
+            defer { free(planar.unsafeMutablePointer) }
+            planar[0] = AudioBuffer(mNumberChannels: 1, mDataByteSize: 4, mData: pointer)
+            planar[1] = AudioBuffer(mNumberChannels: 1, mDataByteSize: 4, mData: pointer)
+            XCTAssertNil(DSPChannels(bufferList: planar.unsafeMutablePointer, frameCount: Int.max))
+        }
+    }
+
     /// A buffer whose channel count isn't what the chain was configured for is
     /// passed through rather than mis-addressed.
     func testAChannelCountMismatchPassesThrough() {
