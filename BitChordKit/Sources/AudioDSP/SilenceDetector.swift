@@ -255,7 +255,7 @@ public final class SilenceDetector: FloatAudioProcessor, @unchecked Sendable {
         let rs = render
         guard sampleRate.isFinite, sampleRate >= 1,
               sampleRate <= 768_000,
-              channelCount > 0, channelCount <= Int.max / 2 else {
+              channelCount > 0, channelCount <= Int.max / 4 else {
             rs.pointee.sampleRate = 0
             rs.pointee.channelCount = 0
             rs.pointee.bytesPerFrame = 0
@@ -281,10 +281,15 @@ public final class SilenceDetector: FloatAudioProcessor, @unchecked Sendable {
         // the durations BitChord configured — the Kotlin comment on
         // MIN_SILENCE_US says a one-second floor is the point of the setting.
         // SilenceDetectionTests.testWhatAnAndroidPhoneActuallySkips measures the gap.
-        let minimumFrames = Self.frames(for: configuration.minimumSilenceDuration, sampleRate: rate)
+        // Both the retained-byte budget and one shortening buffer are measured
+        // in bytes below. Bound frame counts against that multiplication too.
+        let safeFrameLimit = Int.max / (rs.pointee.bytesPerFrame * 2)
+        let minimumFrames = min(Self.frames(for: configuration.minimumSilenceDuration, sampleRate: rate),
+                                safeFrameLimit)
         rs.pointee.halfBufferFrames = minimumFrames / 2
         rs.pointee.bufferFrames = rs.pointee.halfBufferFrames * 2
-        rs.pointee.maxKeepFrames = Self.frames(for: configuration.maxSilenceToKeepDuration, sampleRate: rate)
+        rs.pointee.maxKeepFrames = min(Self.frames(for: configuration.maxSilenceToKeepDuration, sampleRate: rate),
+                                       safeFrameLimit)
         rs.pointee.threshold = configuration.thresholdAmplitude
         rs.pointee.nextFrame = 0
         resetRun(emitInterrupted: false)
