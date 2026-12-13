@@ -82,6 +82,10 @@ struct Downloader: Sendable {
         total > 0 && written >= 0 && written <= total
     }
 
+    static func isValidPackageCheckpoint(written: Int64, nextSegment: Int, segmentCount: Int) -> Bool {
+        written >= 0 && segmentCount > 0 && nextSegment >= 0 && nextSegment <= segmentCount
+    }
+
     static let refusalCodes: Set<Int> = [403, 404, 410]
 
     // MARK: Progressive, ranged (googlevideo)
@@ -352,7 +356,11 @@ struct Downloader: Sendable {
     /// into one fragmented MP4 — see ``OfflineDash`` for why iOS saves packages that way.
     func fetchPackage(jobKey: String, part: URL, dash: Bool, from checkpoint: TransferCheckpoint, hooks: TransferHooks) async throws {
         var state = checkpoint
-        guard let segments = state.segments, !segments.isEmpty else { throw OfflinePackageError("HLS playlist has no fragments") }
+        guard let segments = state.segments,
+              Self.isValidPackageCheckpoint(written: state.written, nextSegment: state.nextSegment,
+                                            segmentCount: segments.count) else {
+            throw OfflinePackageError("Invalid package download checkpoint")
+        }
         let handle = try FileHandle(forWritingTo: part)
         defer { try? handle.close() }
         try handle.seek(toOffset: UInt64(state.written))
@@ -374,8 +382,12 @@ struct Downloader: Sendable {
             let body = try Data(contentsOf: result.fileURL)
             guard !body.isEmpty else { throw OfflinePackageError("Empty segment") }
             let flattened = try Self.flatten(body, isInitialization: index == 0)
+            let byteCount = Int64(flattened.count)
+            guard state.written <= Int64.max - byteCount else {
+                throw OfflinePackageError("Package download is too large")
+            }
             try handle.write(contentsOf: flattened)
-            state.written += Int64(flattened.count)
+            state.written += byteCount
             state.nextSegment = index + 1
             hooks.progress(Int64(state.nextSegment), count)
             await hooks.checkpoint(state)
