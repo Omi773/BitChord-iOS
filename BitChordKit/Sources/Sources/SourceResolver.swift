@@ -168,7 +168,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
                         let spent = started.duration(to: .now)
                         let hold = ahead ? max(0, holdCap - Double(spent.components.seconds) - Double(spent.components.attoseconds) / 1e18) : holdCap
                         group.addTask {
-                            try await Task.sleep(nanoseconds: UInt64(hold * 1_000_000_000))
+                            try await Task.sleep(nanoseconds: Self.timeoutNanoseconds(hold))
                             return .waitedLongEnough
                         }
                         continue
@@ -541,7 +541,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
                     if let settleAfter = waitForAll ? patience : Optional(Self.coalesceWindow), !settling, outstanding > 0 {
                         settling = true
                         group.addTask {
-                            try? await Task.sleep(nanoseconds: UInt64(settleAfter * 1_000_000_000))
+                            try? await Task.sleep(nanoseconds: Self.timeoutNanoseconds(settleAfter))
                             return .settle
                         }
                     }
@@ -688,7 +688,7 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
         try await withThrowingTaskGroup(of: T?.self) { group in
             group.addTask { try await operation() }
             group.addTask {
-                try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                try await Task.sleep(nanoseconds: Self.timeoutNanoseconds(seconds))
                 return nil
             }
             defer { group.cancelAll() }
@@ -758,6 +758,12 @@ public final class SourceResolver: StreamResolving, @unchecked Sendable {
     static func rankedAbove(_ configId: String, _ active: [MusicSource]) -> [MusicSource] {
         let index = active.firstIndex { $0.configId == configId } ?? active.count
         return Array(active.prefix(index))
+    }
+
+    /// Converts caller-supplied timeouts safely for Task.sleep's unsigned nanosecond API.
+    static func timeoutNanoseconds(_ seconds: TimeInterval) -> UInt64 {
+        guard seconds.isFinite else { return 0 }
+        return UInt64(min(max(seconds, 0), 60) * 1_000_000_000)
     }
 
     // MARK: Constants
