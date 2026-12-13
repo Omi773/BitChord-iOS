@@ -183,16 +183,21 @@ public struct DownloadStore: Sendable {
         return FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) ? url : nil
     }
 
-    /// Whether a recorded relative path still names a file. The record is this app's, but a
-    /// restore, a storage purge or a crash mid-delete can leave it claiming a file that isn't there.
+    /// Whether a recorded relative path still names a regular file. A damaged index must not
+    /// be able to make a folder such as `Tracks/` look like one song.
     public func exists(relativePath: String) -> Bool {
         guard let url = safeURL(forRelativePath: relativePath) else { return false }
-        return FileManager.default.fileExists(atPath: url.path(percentEncoded: false))
+        return isRegularFile(url)
+    }
+
+    private func isRegularFile(_ url: URL) -> Bool {
+        guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey]) else { return false }
+        return values.isRegularFile == true
     }
 
     /// Bytes on disk for a recorded path, or 0 when it is gone.
     public func size(relativePath: String) -> Int64 {
-        guard let url = safeURL(forRelativePath: relativePath) else { return 0 }
+        guard let url = safeURL(forRelativePath: relativePath), isRegularFile(url) else { return 0 }
         return Self.fileSize(url)
     }
 
@@ -211,7 +216,7 @@ public struct DownloadStore: Sendable {
     /// Deletes a recorded file and returns how many bytes that freed (0 when it was already gone).
     @discardableResult
     public func delete(relativePath: String) -> Int64 {
-        guard let url = safeURL(forRelativePath: relativePath) else { return 0 }
+        guard let url = safeURL(forRelativePath: relativePath), isRegularFile(url) else { return 0 }
         let bytes = Self.fileSize(url)
         do {
             try FileManager.default.removeItem(at: url)
