@@ -42,6 +42,8 @@ actor MediaTagger {
     /// Long side of the embedded cover — plenty for a lock screen or CarPlay, without ballooning the
     /// file.
     static let coverMaxSide = 1000
+    /// A thumbnail should never consume unbounded memory during a background download.
+    static let maxArtworkBytes = 8 * 1024 * 1024
 
     /// How much of a FLAC has to be read to be sure the whole metadata chain is in hand. Enormously
     /// more than any real file needs; guessing short only costs a fall back to the in-memory path.
@@ -127,9 +129,21 @@ actor MediaTagger {
         request.allowsExpensiveNetworkAccess = allowsMeteredNetwork
         request.allowsConstrainedNetworkAccess = allowsMeteredNetwork
         do {
-            let (data, response) = try await http.data(for: request)
+            let (bytes, response) = try await http.bytes(for: request)
             guard let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status),
-                  let jpeg = Self.normalizedCover(data) else { return nil }
+                  response.expectedContentLength <= Int64(Self.maxArtworkBytes) || response.expectedContentLength < 0 else {
+                return nil
+            }
+            var data = Data()
+            data.reserveCapacity(response.expectedContentLength > 0 ? Int(response.expectedContentLength) : 0)
+            for try await byte in bytes {
+                guard data.count < Self.maxArtworkBytes else {
+                    DebugLog.d("Downloads", "cover for (logId) exceeded the size limit")
+                    return nil
+                }
+                data.append(byte)
+            }
+            guard !data.isEmpty, let jpeg = Self.normalizedCover(data) else { return nil }
             return DownloadArtwork(data: jpeg, mime: "image/jpeg")
         } catch {
             DebugLog.d("Downloads", "no cover saved for \(logId): \(error.localizedDescription)")
