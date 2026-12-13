@@ -126,6 +126,20 @@ final class OfflineHlsPlaylistTests: XCTestCase {
         ]))
     }
 
+    func testSingleFragmentFMP4PlaylistIsValid() throws {
+        let playlist = """
+        #EXTM3U
+        #EXT-X-MAP:URI="init.mp4"
+        #EXTINF:4.0,
+        only.m4s
+        #EXT-X-ENDLIST
+        """
+        XCTAssertEqual(try OfflineHls.parse(playlist, base: base), .segments([
+            URL(string: "https://cdn.example/track/init.mp4")!,
+            URL(string: "https://cdn.example/track/only.m4s")!
+        ]))
+    }
+
     /// Android saved a master playlist's variant URLs as if they were audio; iOS follows the
     /// highest-bandwidth variant.
     func testAMasterPlaylistPointsAtItsBestVariant() throws {
