@@ -35,6 +35,15 @@ private func fraction(_ manager: DownloadManager, _ id: String) -> Double? {
 /// Progress, cancel, retry: what a download does between the tap and the file.
 @MainActor
 final class DownloadTransferTests: XCTestCase {
+    func testResumeCheckpointCannotExceedTheBytesOnDisk() {
+        XCTAssertEqual(Downloader.resumeOffset(checkpoint: 0, fileSize: 0), 0)
+        XCTAssertEqual(Downloader.resumeOffset(checkpoint: 100, fileSize: 100), 100)
+        // Extra bytes are uncheckpointed and will be truncated before resuming.
+        XCTAssertEqual(Downloader.resumeOffset(checkpoint: 100, fileSize: 150), 100)
+        XCTAssertNil(Downloader.resumeOffset(checkpoint: 101, fileSize: 100))
+        XCTAssertNil(Downloader.resumeOffset(checkpoint: -1, fileSize: 100))
+    }
+
     func testOfflineSegmentBodiesMustMatchTheirDeclaredLength() {
         XCTAssertTrue(Downloader.isCompleteBody(expectedLength: 100, actualLength: 100))
         XCTAssertFalse(Downloader.isCompleteBody(expectedLength: 100, actualLength: 99))
