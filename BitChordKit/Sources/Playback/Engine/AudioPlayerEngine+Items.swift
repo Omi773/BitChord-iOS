@@ -10,6 +10,7 @@ extension AudioPlayerEngine {
     /// Opens `item` on the session deck at `start`. `reason` nil is a retry of the same item
     /// (no announcement, and the retry budget carries over).
     func openItem(_ item: PlayableItem, at start: TimeInterval, reason: ItemChangeReason?, source: PlayableItem.Source? = nil) {
+        let startPosition = Self.safeStartPosition(start)
         loadGeneration += 1
         let generation = loadGeneration
         // The item's own preload, still opening it (a skip or a track end that came first): the load
@@ -19,7 +20,7 @@ extension AudioPlayerEngine {
         loadTask?.cancel()
         preloadTask?.cancel()
         active.clear()
-        position = start
+        position = startPosition
         isLoadingItem = true
         // Timed only when it is meant to play (a paused restore would time the listener), and a
         // retry (nil reason) keeps the original clock: first audio is measured from the tap.
@@ -44,12 +45,15 @@ extension AudioPlayerEngine {
             }
             do {
                 let opening = ContinuousClock.now
-                let entry = try await self.makeEntry(for: item, on: deck, source: source, joined: joined, preciselyTimed: start > 0)
+                let entry = try await self.makeEntry(for: item, on: deck, source: source, joined: joined, preciselyTimed: startPosition > 0)
                 guard generation == self.loadGeneration, deck === self.active else { return }
                 let opened = TrackLog.ms(since: opening)
-                var at = start
-                if self.skipSilence, start <= 0.05, let lead = await self.leadingSkipTarget(for: item.id) {
+                var at = startPosition
+                if self.skipSilence, startPosition <= 0.05, let lead = await self.leadingSkipTarget(for: item.id) {
                     at = lead
+                }
+                if let duration = entry.duration, duration.isFinite, duration > 0 {
+                    at = min(at, duration)
                 }
                 PlaybackLog.debug("\(item.id) opened in \(opened)ms (source and tracks); starting at \(at)s", about: item.trackID)
                 guard generation == self.loadGeneration, deck === self.active else { return }
