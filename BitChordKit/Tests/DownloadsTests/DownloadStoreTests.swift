@@ -165,7 +165,7 @@ final class DownloadNamingTests: XCTestCase {
         XCTAssertFalse(store.exists(relativePath: escapedPath))
         XCTAssertEqual(store.size(relativePath: escapedPath), 0)
         XCTAssertEqual(store.delete(relativePath: escapedPath), 0)
-        XCTAssertNil(store.existing(name: "../\\(outside.lastPathComponent)"))
+        XCTAssertNil(store.existing(name: "../\(outside.lastPathComponent)"))
         XCTAssertEqual(try Data(contentsOf: outside), Data("private".utf8))
 
         try store.prepare()
