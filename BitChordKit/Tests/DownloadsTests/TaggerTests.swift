@@ -70,6 +70,11 @@ final class ArtworkDownloadLimitTests: XCTestCase {
         XCTAssertEqual(stub.requests.count, 1, "oversized sidecar must not be loaded from disk")
     }
 
+    func testEmbeddedArtworkLargerThanTheLimitIsRejected() {
+        let oversized = Data(repeating: 0xFF, count: MediaTagger.maxArtworkBytes + 1)
+        XCTAssertTrue(EmbeddedTags.pictureBytes(oversized).isEmpty)
+    }
+
     func testArtworkResponseLargerThanTheLimitIsRejected() async throws {
         let stub = URLProtocolStub()
         let store = DownloadStore(root: try makeTemporaryDirectory())
