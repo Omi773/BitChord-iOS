@@ -85,10 +85,33 @@ public final class URLSessionDownloadTransport: NSObject, DownloadTransport, URL
         let progress: (@Sendable (Int64, Int64?) -> Void)?
     }
 
-    private struct StagedMeta: Codable {
+    struct StagedMeta: Codable {
         let key: String
         let statusCode: Int
         let headers: [String: String]
+    }
+
+    /// Staged metadata is tiny (a key, status and response headers). A corrupted sidecar must not
+    /// turn recovery or cleanup into an unbounded memory read.
+    static let maxStagedMetadataBytes = 1_048_576
+
+    static func readStagedMeta(at url: URL) -> StagedMeta? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false)),
+              attributes[.type] as? FileAttributeType == .typeRegular,
+              let size = (attributes[.size] as? NSNumber)?.intValue,
+              size > 0, size <= maxStagedMetadataBytes,
+              let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        guard let data = try? handle.read(upToCount: maxStagedMetadataBytes + 1),
+              !data.isEmpty, data.count <= maxStagedMetadataBytes else { return nil }
+        return try? JSONDecoder().decode(StagedMeta.self, from: data)
+    }
+
+    private static func isRegularFile(_ url: URL) -> Bool {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false)) else {
+            return false
+        }
+        return attributes[.type] as? FileAttributeType == .typeRegular
     }
 
     private let stagingDirectory: URL
@@ -227,7 +250,7 @@ public final class URLSessionDownloadTransport: NSObject, DownloadTransport, URL
         lock.withLock {
             for name in names where name.hasSuffix(".json") {
                 let metaURL = stagingDirectory.appending(path: name)
-                let key = (try? JSONDecoder().decode(StagedMeta.self, from: Data(contentsOf: metaURL)))?.key
+                let key = Self.readStagedMeta(at: metaURL)?.key
                 if let key, prefixes.contains(where: { key.hasPrefix($0) }) { continue }
                 try? fileManager.removeItem(at: metaURL)
                 try? fileManager.removeItem(at: stagingDirectory.appending(path: String(name.dropLast(5)) + ".body"))
@@ -351,12 +374,10 @@ public final class URLSessionDownloadTransport: NSObject, DownloadTransport, URL
     /// caller's). Call with the lock held.
     private func takeStaged(_ key: String) -> TransportResult? {
         let metaURL = metaURL(key)
-        guard let data = try? Data(contentsOf: metaURL),
-              let meta = try? JSONDecoder().decode(StagedMeta.self, from: data),
-              meta.key == key else { return nil }
+        guard let meta = Self.readStagedMeta(at: metaURL), meta.key == key else { return nil }
         let body = bodyURL(key)
         try? FileManager.default.removeItem(at: metaURL)
-        guard FileManager.default.fileExists(atPath: body.path(percentEncoded: false)) else { return nil }
+        guard Self.isRegularFile(body) else { return nil }
         return TransportResult(fileURL: body, statusCode: meta.statusCode, headers: meta.headers)
     }
 }
