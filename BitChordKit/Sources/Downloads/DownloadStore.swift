@@ -216,12 +216,14 @@ public struct DownloadStore: Sendable {
     }
 
     private func isRegularFile(_ url: URL) -> Bool {
-        guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey]) else { return false }
+        guard !isSymbolicLink(url),
+              let values = try? url.resourceValues(forKeys: [.isRegularFileKey]) else { return false }
         return values.isRegularFile == true
     }
 
     private func isDirectory(_ url: URL) -> Bool {
-        guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey]) else { return false }
+        guard !isSymbolicLink(url),
+              let values = try? url.resourceValues(forKeys: [.isDirectoryKey]) else { return false }
         return values.isDirectory == true
     }
 
