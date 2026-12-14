@@ -97,6 +97,27 @@ final class DownloadSessionIndicatorTests: XCTestCase {
         XCTAssertEqual(session.state.fraction, 0.625, accuracy: 0.001)
     }
 
+    func testNonFiniteAndOutOfRangeProgressIsClamped() {
+        session.queued(song("a"))
+        session.queued(song("b"))
+        session.running("a", fraction: .nan)
+        session.running("b", fraction: 1.5)
+
+        XCTAssertEqual(session.item("a")?.progress, .running(fraction: 0))
+        XCTAssertEqual(session.item("b")?.progress, .running(fraction: 1))
+        XCTAssertEqual(session.state.fraction, 0.5, accuracy: 0.001)
+    }
+
+    func testBatchFractionRemainsFiniteForExternallyConstructedProgress() {
+        let items = [
+            DownloadSession.Item(videoId: "a", song: song("a"), progress: .running(fraction: .infinity), from: nil, sequence: 1),
+            DownloadSession.Item(videoId: "b", song: song("b"), progress: .running(fraction: -4), from: nil, sequence: 2)
+        ]
+        let state = DownloadSession.State(items: items)
+        XCTAssertEqual(state.fraction, 0, accuracy: 0.001)
+        XCTAssertTrue(state.fraction.isFinite)
+    }
+
     func testTheCatalogueSwapCorrectsTheRowRatherThanAddingAnother() {
         session.queued(song("vid", title: "Kesariya (Official Video)"))
         session.retitle("vid", song: song("audio", title: "Kesariya"))
