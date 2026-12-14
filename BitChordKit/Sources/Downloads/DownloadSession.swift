@@ -89,7 +89,9 @@ public final class DownloadSession {
             guard !items.isEmpty else { return 0 }
             let total = items.reduce(0.0) { sum, item in
                 switch item.progress {
-                case .running(let fraction): return sum + fraction
+                case .running(let fraction):
+                    let safe = fraction.isFinite ? min(max(fraction, 0), 1) : 0
+                    return sum + safe
                 case .queued: return sum
                 case .done, .failed: return sum + 1
                 }
@@ -143,7 +145,8 @@ public final class DownloadSession {
     }
 
     public func running(_ videoId: String, fraction: Double) {
-        set(videoId, .running(fraction: fraction))
+        let safe = fraction.isFinite ? min(max(fraction, 0), 1) : 0
+        set(videoId, .running(fraction: safe))
     }
 
     public func done(_ videoId: String) {
