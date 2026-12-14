@@ -78,7 +78,8 @@ public struct EmbeddedTags: Hashable, Sendable {
             } else if tags.wordLyrics == nil, Self.wordLyricsIDs.contains(identifier) {
                 tags.wordLyrics = await Self.text(item)
             } else if tags.artwork == nil, common == .commonKeyArtwork || Self.artworkIDs.contains(identifier) {
-                if let data = try? await item.load(.dataValue), !data.isEmpty {
+                if let data = try? await item.load(.dataValue),
+                   !data.isEmpty, data.count <= MediaTagger.maxArtworkBytes {
                     let image = Self.pictureBytes(data)
                     tags.artwork = image
                     tags.artworkMime = ImageKind.sniff(image)?.mime
@@ -97,6 +98,7 @@ public struct EmbeddedTags: Hashable, Sendable {
     /// AVFoundation hands a FLAC `PICTURE` over as the image itself on macOS 27, but the Vorbis
     /// `METADATA_BLOCK_PICTURE` form wraps the image in the block header. Unwrap it when it does.
     static func pictureBytes(_ data: Data) -> Data {
+        guard data.count <= MediaTagger.maxArtworkBytes else { return Data() }
         if ImageKind.sniff(data) != nil { return data }
         let bytes = [UInt8](data)
         guard bytes.count > 32 else { return data }
