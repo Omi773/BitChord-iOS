@@ -221,6 +221,14 @@ final class DownloadNamingTests: XCTestCase {
         XCTAssertFalse(store.exists(relativePath: "Tracks/escape"))
         XCTAssertNil(store.existing(name: "escape"))
         XCTAssertEqual(store.size(relativePath: "Tracks/escape"), 0)
+
+        let actual = store.tracksDirectory.appending(path: "actual.flac")
+        try Data("audio".utf8).write(to: actual)
+        let internalAlias = store.tracksDirectory.appending(path: "alias.flac")
+        try FileManager.default.createSymbolicLink(at: internalAlias, withDestinationURL: actual)
+        XCTAssertFalse(store.exists(relativePath: "Tracks/alias.flac"))
+        XCTAssertEqual(store.delete(relativePath: "Tracks/alias.flac"), 0)
+        XCTAssertEqual(try Data(contentsOf: actual), Data("audio".utf8))
     }
 
     /// Re-fetchable folders are kept out of backups; imports, which can't be fetched again, are not.
