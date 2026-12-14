@@ -51,8 +51,9 @@ public struct EmbeddedTags: Hashable, Sendable {
     public static func read(from url: URL) async -> EmbeddedTags {
         let asset = AVURLAsset(url: url)
         var tags = EmbeddedTags()
-        if let duration = try? await asset.load(.duration), duration.isNumeric, duration.seconds > 0 {
-            tags.durationSeconds = duration.seconds
+        if let duration = try? await asset.load(.duration), duration.isNumeric,
+           let seconds = Self.validDurationSeconds(duration.seconds) {
+            tags.durationSeconds = seconds
         }
         tags.isPlayable = (try? await asset.load(.isPlayable)) ?? false
 
@@ -87,6 +88,12 @@ public struct EmbeddedTags: Hashable, Sendable {
             }
         }
         return tags
+    }
+
+    static func validDurationSeconds(_ seconds: Double) -> Double? {
+        guard seconds.isFinite, seconds > 0,
+              seconds <= Double(Int64.max / 1_000) else { return nil }
+        return seconds
     }
 
     private static func text(_ item: AVMetadataItem) async -> String? {
