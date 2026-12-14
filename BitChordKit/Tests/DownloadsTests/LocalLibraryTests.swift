@@ -323,6 +323,30 @@ final class LocalMusicImportTests: XCTestCase {
         XCTAssertEqual(single.imported.map(\.title), ["Ping"])
     }
 
+    func testFolderAndDirectImportsDoNotFollowSymbolicLinks() async throws {
+        let root = try makeTemporaryDirectory()
+        let folder = root.appending(path: "Picked", directoryHint: .isDirectory)
+        let outside = try makeTemporaryDirectory()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        _ = try TestAudio.m4a(seconds: 31, at: folder.appending(path: "Local.m4a"))
+        let external = try TestAudio.m4a(seconds: 31, at: outside.appending(path: "External.m4a"))
+        let linkedFile = folder.appending(path: "Linked.m4a")
+        try FileManager.default.createSymbolicLink(at: linkedFile, withDestinationURL: external)
+        let linkedFolder = folder.appending(path: "LinkedFolder", directoryHint: .isDirectory)
+        try FileManager.default.createSymbolicLink(at: linkedFolder, withDestinationURL: outside)
+
+        let library = DownloadLibrary(store: DownloadStore(root: root.appending(path: "store")))
+        let importer = LocalMusicImporter(library: library)
+        let folderResult = await importer.importItems(at: [folder])
+        XCTAssertEqual(folderResult.imported.map(\.title), ["Local"])
+
+        let directResult = await importer.importItems(at: [linkedFile])
+        XCTAssertTrue(directResult.imported.isEmpty)
+        XCTAssertEqual(directResult.skipped.map(\.reason), ["Couldn't be opened"])
+        XCTAssertEqual(library.songs().map(\.title), ["Local"])
+    }
+
     func testAFileAVFoundationCannotPlayIsSkippedWithAReason() async throws {
         let dir = try makeTemporaryDirectory()
         let fake = dir.appending(path: "broken.mp3")
