@@ -50,6 +50,18 @@ private func fakeMp4(mdatPayload: [UInt8], withUdta: [UInt8]? = nil) -> (bytes: 
     return (ftyp + moov(stcoOffset: payloadOffset) + box("mdat", mdatPayload), payloadOffset)
 }
 
+final class EmbeddedTagsValidationTests: XCTestCase {
+    func testMediaDurationsMustBeFinitePositiveAndConvertibleToMilliseconds() {
+        XCTAssertEqual(EmbeddedTags.validDurationSeconds(12.345), 12.345)
+        XCTAssertNil(EmbeddedTags.validDurationSeconds(0))
+        XCTAssertNil(EmbeddedTags.validDurationSeconds(-1))
+        XCTAssertNil(EmbeddedTags.validDurationSeconds(.nan))
+        XCTAssertNil(EmbeddedTags.validDurationSeconds(.infinity))
+        XCTAssertNil(EmbeddedTags.validDurationSeconds(Double.greatestFiniteMagnitude))
+        XCTAssertNil(EmbeddedTags.validDurationSeconds(Double(Int64.max)))
+    }
+}
+
 final class ArtworkDownloadLimitTests: XCTestCase {
     func testOversizedCachedArtworkIsSkippedAndRefetched() async throws {
         let store = DownloadStore(root: try makeTemporaryDirectory())
