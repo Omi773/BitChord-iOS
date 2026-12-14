@@ -59,7 +59,13 @@ public struct DownloadStore: Sendable {
     /// Creates the folders and marks the re-fetchable ones as excluded from backup. Idempotent.
     public func prepare() throws {
         let fileManager = FileManager.default
-        try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+        if let attributes = try? fileManager.attributesOfItem(atPath: root.path(percentEncoded: false)) {
+            guard attributes[.type] as? FileAttributeType == .typeDirectory else {
+                throw CocoaError(.fileWriteFileExists)
+            }
+        } else {
+            try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+        }
         for (name, excluded) in [(Self.tracksFolder, true), (Self.importedFolder, false),
                                  (Self.artworkFolder, true), (Self.stagingFolder, true)] {
             let url = directory(name)
