@@ -35,6 +35,24 @@ private func fraction(_ manager: DownloadManager, _ id: String) -> Double? {
 /// Progress, cancel, retry: what a download does between the tap and the file.
 @MainActor
 final class DownloadTransferTests: XCTestCase {
+    func testStagedMetadataReadsAreBoundedAndRejectSymlinks() throws {
+        let root = try makeTemporaryDirectory()
+        let oversized = root.appending(path: "oversized.json")
+        try Data(repeating: 0x20, count: URLSessionDownloadTransport.maxStagedMetadataBytes + 1).write(to: oversized)
+        XCTAssertNil(URLSessionDownloadTransport.readStagedMeta(at: oversized))
+
+        let valid = root.appending(path: "valid.json")
+        let metadata = URLSessionDownloadTransport.StagedMeta(
+            key: "job-1", statusCode: 206, headers: ["Content-Range": "bytes 0-9/10"]
+        )
+        try JSONEncoder().encode(metadata).write(to: valid)
+        XCTAssertEqual(URLSessionDownloadTransport.readStagedMeta(at: valid)?.key, "job-1")
+
+        let link = root.appending(path: "linked.json")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: valid)
+        XCTAssertNil(URLSessionDownloadTransport.readStagedMeta(at: link))
+    }
+
     func testResumeCheckpointCannotExceedTheBytesOnDisk() {
         XCTAssertEqual(Downloader.resumeOffset(checkpoint: 0, fileSize: 0), 0)
         XCTAssertEqual(Downloader.resumeOffset(checkpoint: 100, fileSize: 100), 100)
