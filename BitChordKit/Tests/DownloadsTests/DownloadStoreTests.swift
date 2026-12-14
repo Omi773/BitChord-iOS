@@ -240,6 +240,18 @@ final class DownloadNamingTests: XCTestCase {
         }
     }
 
+    func testPrepareRejectsSymlinkedStoreRoot() throws {
+        let outside = try makeTemporaryDirectory()
+        let parent = try makeTemporaryDirectory()
+        let linkedRoot = parent.appending(path: "Downloads", directoryHint: .isDirectory)
+        try FileManager.default.createSymbolicLink(at: linkedRoot, withDestinationURL: outside)
+
+        let store = DownloadStore(root: linkedRoot)
+        XCTAssertThrowsError(try store.prepare())
+        XCTAssertTrue(FileManager.default.fileExists(atPath: outside.path(percentEncoded: false)))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: outside.appending(path: DownloadStore.tracksFolder).path(percentEncoded: false)))
+    }
+
     func testPrepareRejectsSymlinkedStoreFolders() throws {
         let outside = try makeTemporaryDirectory()
         let folders = [DownloadStore.tracksFolder, DownloadStore.importedFolder,
