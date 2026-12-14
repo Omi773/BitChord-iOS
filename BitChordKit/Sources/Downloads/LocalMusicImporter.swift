@@ -99,17 +99,21 @@ public final class LocalMusicImporter {
         for url in urls {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            var isDirectory: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false), isDirectory: &isDirectory) else {
+            guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false)),
+                  let type = attributes[.type] as? FileAttributeType else {
                 result.skipped.append(.init(name: url.lastPathComponent, reason: "Couldn't be opened"))
                 continue
             }
-            if isDirectory.boolValue {
+            // A picked symlink can point outside the security-scoped selection. Import only the
+            // actual file or directory the user selected, never its target.
+            if type == .typeDirectory {
                 for file in Self.audioFiles(in: url) {
                     await importFile(file, fromFolder: true, into: &result)
                 }
-            } else {
+            } else if type == .typeRegular {
                 await importFile(url, fromFolder: false, into: &result)
+            } else {
+                result.skipped.append(.init(name: url.lastPathComponent, reason: "Couldn't be opened"))
             }
         }
         return result
@@ -122,8 +126,16 @@ public final class LocalMusicImporter {
             options: [.skipsHiddenFiles, .skipsPackageDescendants]
         ) else { return [] }
         var files: [URL] = []
-        for case let url as URL in enumerator where LocalMediaFilter.isPlayableAudioFileName(url.lastPathComponent) {
-            if (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true { files.append(url) }
+        while let url = enumerator.nextObject() as? URL {
+            guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false)),
+                  let type = attributes[.type] as? FileAttributeType else { continue }
+            if type == .typeSymbolicLink {
+                enumerator.skipDescendants()
+                continue
+            }
+            if type == .typeRegular, LocalMediaFilter.isPlayableAudioFileName(url.lastPathComponent) {
+                files.append(url)
+            }
         }
         return files.sorted { $0.path(percentEncoded: false) < $1.path(percentEncoded: false) }
     }
@@ -132,6 +144,11 @@ public final class LocalMusicImporter {
         let name = source.lastPathComponent
         guard LocalMediaFilter.isPlayableAudioFileName(name) else {
             if !fromFolder { result.skipped.append(.init(name: name, reason: "Can't be played on this device")) }
+            return
+        }
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: source.path(percentEncoded: false)),
+              attributes[.type] as? FileAttributeType == .typeRegular else {
+            result.skipped.append(.init(name: name, reason: "Couldn't be opened"))
             return
         }
         let size = DownloadStore.fileSize(source)
